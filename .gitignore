@@ -1,0 +1,49 @@
+
+# Java / Maven
+target/
+*.log
+*.class
+*.jar
+*.war
+
+# Spring Boot
+logs/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Build / temp
+out/
+build/
+
+# ─── Frontend: Admin ────────────────────────────────────────────────────────
+frontend-admin/node_modules/
+frontend-admin/dist/
+frontend-admin/.env
+frontend-admin/.env.*
+frontend-admin/.env.local
+
+# ─── Frontend: User ─────────────────────────────────────────────────────────
+frontend-user/node_modules/
+frontend-user/dist/
+frontend-user/.env
+frontend-user/.env.*
+frontend-user/.env.local
+
+# Root-level node_modules (safety net)
+node_modules/

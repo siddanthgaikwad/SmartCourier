@@ -1,0 +1,167 @@
+
+services:
+  # ---------------------------------------------------------------------------
+  # Infrastructure
+  # ---------------------------------------------------------------------------
+
+  # MySQL 8.0 database (hosts auth_db, delivery_db, tracking_db)
+  mysql-db:
+    image: mysql:8.0
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: auth_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    command: >
+      bash -c "
+      echo 'CREATE DATABASE IF NOT EXISTS delivery_db; CREATE DATABASE IF NOT EXISTS tracking_db;' > /docker-entrypoint-initdb.d/init.sql
+      && docker-entrypoint.sh mysqld
+      "
+
+  # RabbitMQ message broker for async events and email notifications
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"   # AMQP broker port
+      - "15672:15672" # Management UI port
+
+  # Zipkin distributed tracing server
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: zipkin-server
+    ports:
+      - "9411:9411"
+
+  # ---------------------------------------------------------------------------
+  # Core Spring Cloud Services
+  # ---------------------------------------------------------------------------
+
+  # Eureka service discovery registry
+  service-registry:
+    build: ./service-registry
+    container_name: service-registry
+    restart: on-failure
+    ports:
+      - "8761:8761"
+
+  # Centralized Config Server (native profile -> config-server/src/main/resources/config)
+  config-server:
+    build: ./config-server
+    container_name: config-server
+    restart: on-failure
+    ports:
+      - "8888:8888"
+
+  # API Gateway — single entry point, CORS, JWT validation, and routing
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    restart: on-failure
+    ports:
+      - "8080:8080"
+    environment:
+      - CONFIG_SERVER_HOST=config-server
+      - EUREKA_HOST=service-registry
+    depends_on:
+      - service-registry
+      - config-server
+      - auth-service
+      - delivery-service
+      - tracking-service
+      - admin-service
+
+  # ---------------------------------------------------------------------------
+  # Business Microservices
+  # ---------------------------------------------------------------------------
+
+  # Authentication, JWT tokens, OTPs, user profiles, and Super Admin seeder
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    restart: on-failure
+    ports:
+      - "8081:8081"
+    environment:
+      - DB_PASSWORD=${DB_PASSWORD}
+      - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD:-}
+      - SPRING_RABBITMQ_USERNAME=guest
+      - SPRING_RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+    depends_on:
+      - mysql-db
+      - service-registry
+      - config-server
+    volumes:
+      - ./admin-uploads:/app/profile-uploads/
+
+  # Shipment booking, pricing, invoices, and delivery lifecycle events
+  delivery-service:
+    build: ./delivery-service
+    container_name: delivery-service
+    restart: on-failure
+    ports:
+      - "8082:8082"
+    environment:
+      - DB_PASSWORD=${DB_PASSWORD}
+      - SPRING_RABBITMQ_USERNAME=guest
+      - SPRING_RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+    depends_on:
+      - mysql-db
+      - rabbitmq
+      - service-registry
+      - config-server
+
+  # Parcel tracking history and proof-of-delivery file uploads
+  tracking-service:
+    build: ./tracking-service
+    container_name: tracking-service
+    restart: on-failure
+    ports:
+      - "8083:8083"
+    environment:
+      - DB_PASSWORD=${DB_PASSWORD}
+      - SPRING_RABBITMQ_USERNAME=guest
+      - SPRING_RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+    depends_on:
+      - mysql-db
+      - rabbitmq
+      - service-registry
+      - config-server
+    volumes:
+      - ./tracking-uploads:/app/tracking-uploads/
+
+  # Admin dashboard and management endpoints
+  admin-service:
+    build: ./admin-service
+    container_name: admin-service
+    restart: on-failure
+    ports:
+      - "8084:8084"
+    depends_on:
+      - service-registry
+      - config-server
+
+  # Email notification consumer (listens to RabbitMQ and sends via Gmail SMTP)
+  notification-service:
+    build: ./notification-service
+    container_name: notification-service
+    restart: on-failure
+    ports:
+      - "8085:8085"
+    environment:
+      - SPRING_RABBITMQ_USERNAME=guest
+      - SPRING_RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      - GMAIL_USERNAME=${GMAIL_USERNAME:-siddgaikwad000@gmail.com}
+      - GMAIL_APP_PASSWORD=${GMAIL_APP_PASSWORD:-}
+    depends_on:
+      - rabbitmq
+      - service-registry
+
+volumes:
+  mysql-data:
