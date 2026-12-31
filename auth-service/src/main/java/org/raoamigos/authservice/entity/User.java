@@ -38,8 +38,13 @@ public class User {
     private String zipCode;
     private String profileImagePath;
 
+    // VARCHAR, not a MySQL ENUM: Hibernate ddl-auto=update creates an ENUM
+    // from the values known at first boot and never alters it when a new
+    // Role is added (ROLE_DELIVERY_AGENT failed with "Data truncated for
+    // column 'role'"). Existing databases created with the ENUM column need
+    // the one-time ALTER in db/manual/001_users_role_varchar.sql.
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 32, columnDefinition = "varchar(32) not null")
     private Role role;
 
     // ---- Profile Fields ----

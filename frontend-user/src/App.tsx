@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Layout from './components/Layout';
 import Home from './pages/Home';
@@ -10,7 +10,12 @@ import Dashboard from './pages/Dashboard';
 import CreateShipment from './pages/CreateShipment';
 import InvoicePage from './pages/InvoicePage';
 import Profile from './pages/Profile';
+import MyActivity from './pages/MyActivity';
 import ForgotPassword from './pages/ForgotPassword';
+import HelpCenter from './pages/HelpCenter';
+import ContactSupport from './pages/ContactSupport';
+import ApiDocs from './pages/ApiDocs';
+import { ShippingRates, ServicePoints, PrivacyPolicy, TermsOfService } from './pages/InfoPages';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTop from './components/ScrollToTop';
 
@@ -71,6 +76,11 @@ const App: React.FC = () => {
               <CreateShipment />
             </ProtectedRoute>
           } />
+          <Route path="my-activity" element={
+            <ProtectedRoute>
+              <MyActivity />
+            </ProtectedRoute>
+          } />
           <Route path="invoice/:trackingNumber" element={
             <ProtectedRoute>
               <InvoicePage />
@@ -81,6 +91,13 @@ const App: React.FC = () => {
               <Profile />
             </ProtectedRoute>
           } />
+          <Route path="help" element={<HelpCenter />} />
+          <Route path="contact-support" element={<ContactSupport />} />
+          <Route path="api-docs" element={<ApiDocs />} />
+          <Route path="shipping-rates" element={<ShippingRates />} />
+          <Route path="service-points" element={<ServicePoints />} />
+          <Route path="privacy" element={<PrivacyPolicy />} />
+          <Route path="terms" element={<TermsOfService />} />
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>

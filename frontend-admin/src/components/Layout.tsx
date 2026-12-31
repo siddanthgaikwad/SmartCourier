@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Package, LogOut, ShieldCheck, Search, ArrowRight, Users, User, FileText, Crown } from 'lucide-react';
+import { LayoutDashboard, Package, LogOut, ShieldCheck, Search, ArrowRight, Users, User, FileText, Crown, Truck, Activity, LifeBuoy, BookOpen, } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 const Layout = () => {
@@ -19,36 +19,72 @@ const Layout = () => {
     logout();
   };
 
-  const navItems = [
+  // CEO model: Super Admin = oversight only (dashboard/reports/activity,
+  // create Admins). Admin = daily operations (deliveries/users/agents).
+  const navItems = isSuperAdmin ? [
+    { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
+    { name: 'Reports', path: '/reports', icon: <FileText className="w-5 h-5" /> },
+    { name: 'Activity', path: '/activity', icon: <Activity className="w-5 h-5" /> },
+    { name: 'Add Admin', path: '/settings', icon: <ShieldCheck className="w-5 h-5" /> },
+    { name: 'Profile', path: '/profile', icon: <User className="w-5 h-5" /> },
+  ] : [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { name: 'Deliveries', path: '/deliveries', icon: <Package className="w-5 h-5" /> },
     { name: 'Users', path: '/users', icon: <Users className="w-5 h-5" /> },
+    { name: 'Delivery Agents', path: '/agents', icon: <Truck className="w-5 h-5" /> },
     { name: 'Reports', path: '/reports', icon: <FileText className="w-5 h-5" /> },
-    ...(isSuperAdmin ? [{ name: 'Add Admin', path: '/settings', icon: <ShieldCheck className="w-5 h-5" /> }] : []),
+    { name: 'Activity', path: '/activity', icon: <Activity className="w-5 h-5" /> },
     { name: 'Profile', path: '/profile', icon: <User className="w-5 h-5" /> },
   ];
 
+  // Support pages are open to both Admin and Super Admin.
+  const supportItems = [
+    { name: 'Help Center', path: '/help-center', icon: <LifeBuoy className="w-5 h-5" /> },
+    { name: 'API Docs', path: '/api-docs', icon: <BookOpen className="w-5 h-5" /> },
+  ];
 
+  const renderNavItem = (item: { name: string; path: string; icon: React.ReactNode }) => (
+    <NavLink
+      key={item.name}
+      to={item.path}
+      className={({ isActive }) =>
+        `flex items-center space-x-4 px-4 py-3.5 rounded-xl transition-all duration-300 relative overflow-hidden group ${
+          isActive
+            ? 'bg-yellow-500 text-blue-900 font-bold shadow-[0_4px_15px_rgba(255,199,44,0.35)] transform scale-[1.02]'
+            : 'text-gray-300 hover:bg-blue-800 hover:text-white hover:translate-x-1.5'
+        }`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <div className={`transition-transform duration-300 ${isActive ? 'scale-110' : 'group-hover:scale-110 group-hover:text-yellow-500'}`}>
+            {item.icon}
+          </div>
+          <span className="tracking-wide text-sm font-semibold">{item.name}</span>
+        </>
+      )}
+    </NavLink>
+  );
 
   return (
     <div className="flex h-screen bg-gray-100 overflow-hidden font-sans">
       {/* Fixed Sidebar - Dark Blue */}
       <aside className="w-64 bg-blue-900 text-white flex flex-col h-screen shadow-2xl z-20 flex-shrink-0 transition-all duration-300">
-        <div className="h-20 flex items-center justify-center border-b border-blue-800 px-4 group cursor-pointer relative overflow-hidden">
+        <button type="button" aria-label="Go to dashboard" title="Dashboard" onClick={() => navigate('/dashboard')} className="h-20 w-full flex items-center justify-center border-b border-blue-800 px-4 group cursor-pointer relative overflow-hidden">
           <div className="flex items-center space-x-3 transition-transform duration-500 group-hover:scale-105 relative z-10">
             <div className="w-10 h-10 bg-yellow-500 rounded-xl flex items-center justify-center shadow-lg transform group-hover:rotate-6 transition-all duration-500">
               <Package className="w-6 h-6 text-blue-900" />
             </div>
             <span className="text-2xl font-black tracking-tight">Smart<span className="text-yellow-500">Courier</span></span>
           </div>
-        </div>
+        </button>
 
         {/* Role Badge */}
         <div className="px-4 pt-6 pb-2">
           {isSuperAdmin ? (
             <div className="flex items-center gap-2 bg-yellow-500/15 border border-yellow-500/30 rounded-xl px-3 py-2">
               <Crown className="w-4 h-4 text-yellow-400" />
-              <span className="text-xs font-black text-yellow-400 tracking-widest uppercase">Super Admin</span>
+              <span className="text-xs font-black text-yellow-400 tracking-widest uppercase">Super Admin · CEO</span>
             </div>
           ) : (
             <div className="flex items-center gap-2 bg-blue-800/50 border border-blue-700/50 rounded-xl px-3 py-2">
@@ -60,28 +96,9 @@ const Layout = () => {
 
         <nav className="flex-1 py-4 px-4 space-y-3 overflow-y-auto">
           <p className="px-4 text-xs font-bold text-blue-300/60 tracking-[0.15em] uppercase mb-4">Main Menu</p>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.name}
-              to={item.path}
-              className={({ isActive }) =>
-                `flex items-center space-x-4 px-4 py-3.5 rounded-xl transition-all duration-300 relative overflow-hidden group ${
-                  isActive
-                    ? 'bg-yellow-500 text-blue-900 font-bold shadow-[0_4px_15px_rgba(255,199,44,0.35)] transform scale-[1.02]'
-                    : 'text-gray-300 hover:bg-blue-800 hover:text-white hover:translate-x-1.5'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <div className={`transition-transform duration-300 ${isActive ? 'scale-110' : 'group-hover:scale-110 group-hover:text-yellow-500'}`}>
-                    {item.icon}
-                  </div>
-                  <span className="tracking-wide text-sm font-semibold">{item.name}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
+          {navItems.map(renderNavItem)}
+          <p className="px-4 pt-4 text-xs font-bold text-blue-300/60 tracking-[0.15em] uppercase mb-4">Support</p>
+          {supportItems.map(renderNavItem)}
         </nav>
 
         <div className="p-5 border-t border-blue-800 bg-blue-900/50">
@@ -128,14 +145,17 @@ const Layout = () => {
           </div>
 
           {/* Minimal Profile Area */}
-          <div 
+          <button
+            type="button"
+            aria-label="Open your profile"
+            title="Profile"
             onClick={() => navigate('/profile')}
-            className="flex items-center gap-4 ml-10 cursor-pointer group"
+            className="flex items-center gap-4 ml-10 cursor-pointer group text-left"
           >
             <div className="text-right hidden sm:block">
               <p className="text-sm font-black text-blue-900 leading-tight group-hover:text-yellow-600 transition-colors">{user?.username || 'Admin'}</p>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">
-                {isSuperAdmin ? 'Super Admin' : 'Admin'}
+                {isSuperAdmin ? 'Super Admin · CEO' : 'Admin'}
               </p>
             </div>
             <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center border-2 border-gray-100 group-hover:border-yellow-500/50 transition-all overflow-hidden shadow-sm">
@@ -149,7 +169,7 @@ const Layout = () => {
                 <User className="w-6 h-6 text-blue-900/30 group-hover:text-yellow-500" />
               )}
             </div>
-          </div>
+          </button>
         </header>
 
         {/* Dynamic Outlet */}

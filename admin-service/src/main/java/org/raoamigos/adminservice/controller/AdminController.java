@@ -5,6 +5,7 @@ import org.raoamigos.adminservice.client.AuthClient;
 import org.raoamigos.adminservice.client.DeliveryClient;
 import org.raoamigos.adminservice.client.TrackingClient;
 import org.raoamigos.adminservice.dto.ApiResponse;
+import org.raoamigos.adminservice.dto.AssignAgentRequestDTO;
 import org.raoamigos.adminservice.dto.DeliveryDTO;
 import org.raoamigos.adminservice.dto.TrackingEventDTO;
 import org.raoamigos.adminservice.dto.UserDTO;
@@ -37,7 +38,7 @@ public class AdminController {
     }
 
     @PutMapping("/deliveries/{trackingNumber}/resolve")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize(\"hasRole('ADMIN')\")
     public ResponseEntity<ApiResponse<DeliveryDTO>> resolveDeliveryException(
             @PathVariable String trackingNumber, 
             @RequestParam String newStatus,
@@ -48,13 +49,22 @@ public class AdminController {
     }
 
     @PutMapping("/deliveries/{trackingNumber}/deliver")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize(\"hasRole('ADMIN')\")
     public ResponseEntity<ApiResponse<DeliveryDTO>> markDeliveryComplete(
             @PathVariable String trackingNumber,
             @RequestParam String proofImagePath,
             @RequestParam(required = false) String deliveryNote) {
         ApiResponse<DeliveryDTO> response = deliveryClient.markDelivered(trackingNumber, proofImagePath, deliveryNote);
         return ResponseEntity.ok(ApiResponse.success("Admin successfully finalized delivery", response.getData()));
+    }
+
+    @PutMapping("/deliveries/{trackingNumber}/assign")
+    @PreAuthorize(\"hasRole('ADMIN')\")
+    public ResponseEntity<ApiResponse<DeliveryDTO>> assignDeliveryAgent(
+            @PathVariable String trackingNumber,
+            @RequestBody AssignAgentRequestDTO request) {
+        ApiResponse<DeliveryDTO> response = deliveryClient.assignAgent(trackingNumber, request);
+        return ResponseEntity.ok(ApiResponse.success("Delivery agent assigned successfully", response.getData()));
     }
 
     @GetMapping("/dashboard/deliveries/status/{status}")
@@ -124,7 +134,7 @@ public class AdminController {
     }
 
     @PutMapping("/users/{id}/role")
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<UserDTO>> updateUserRole(
             @PathVariable Long id,
             @RequestParam String newRole,
@@ -133,13 +143,13 @@ public class AdminController {
     }
 
     @DeleteMapping("/users/{id}")
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<String>> deleteUser(@PathVariable Long id, @RequestHeader("X-User-Role") String role) {
         return ResponseEntity.ok(authClient.deleteUser(id, role));
     }
 
     @PutMapping("/users/{id}/activate")
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<UserDTO>> toggleUserActive(
             @PathVariable Long id,
             @RequestParam boolean active,

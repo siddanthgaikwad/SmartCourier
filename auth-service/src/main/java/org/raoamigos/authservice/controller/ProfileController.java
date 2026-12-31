@@ -1,10 +1,12 @@
 package org.raoamigos.authservice.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.raoamigos.authservice.dto.ApiResponse;
 import org.raoamigos.authservice.dto.ProfileDTO;
 import org.raoamigos.authservice.dto.ProfileUpdateDTO;
 import org.raoamigos.authservice.dto.UserResponseDTO;
+import org.raoamigos.authservice.entity.Role;
 import org.raoamigos.authservice.service.ProfileService;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -38,7 +40,7 @@ public class ProfileController {
     @PutMapping("/profile")
     public ResponseEntity<ApiResponse<ProfileDTO>> updateMyProfile(
             jakarta.servlet.http.HttpServletRequest request,
-            @RequestBody ProfileUpdateDTO dto) {
+            @Valid @RequestBody ProfileUpdateDTO dto) {
         Long userId = getUserIdFromHeader(request);
         ProfileDTO updated = profileService.updateProfile(userId, dto);
         return ResponseEntity.ok(ApiResponse.success("Profile updated successfully", updated));
@@ -79,11 +81,36 @@ public class ProfileController {
 
     // ===== Admin User Management Endpoints =====
 
+    /**
+     * All users, or only one role with ?role=ROLE_DELIVERY_AGENT
+     * (short form ?role=DELIVERY_AGENT also accepted). Admin/Super Admin only.
+     */
     @GetMapping("/users")
-    public ResponseEntity<ApiResponse<List<UserResponseDTO>>> getAllUsers(jakarta.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<List<UserResponseDTO>>> getAllUsers(
+            jakarta.servlet.http.HttpServletRequest request,
+            @RequestParam(required = false) String role) {
         validateAdminAccess(request);
+        if (role != null && !role.isBlank()) {
+            Role parsedRole;
+            try {
+                parsedRole = Role.fromString(role);
+            } catch (IllegalArgumentException e) {
+                throw new RuntimeException(e.getMessage());
+            }
+            List<UserResponseDTO> users = profileService.getUsersByRole(parsedRole);
+            return ResponseEntity.ok(ApiResponse.success("Users fetched successfully", users));
+        }
         List<UserResponseDTO> users = profileService.getAllUsers();
         return ResponseEntity.ok(ApiResponse.success("All users fetched successfully", users));
+    }
+
+    /** Delivery agents only; alias for GET /auth/users?role=ROLE_DELIVERY_AGENT. */
+    @GetMapping("/agents")
+    public ResponseEntity<ApiResponse<List<UserResponseDTO>>> getDeliveryAgents(
+            jakarta.servlet.http.HttpServletRequest request) {
+        validateAdminAccess(request);
+        List<UserResponseDTO> agents = profileService.getUsersByRole(Role.ROLE_DELIVERY_AGENT);
+        return ResponseEntity.ok(ApiResponse.success("Delivery agents fetched successfully", agents));
     }
 
     @GetMapping("/users/{id}")
@@ -101,10 +128,11 @@ public class ProfileController {
             @PathVariable Long id,
             @RequestParam String newRole) {
         String role = getRoleFromHeader(request);
-        if (!"ROLE_SUPER_ADMIN".equals(role)) {
-            throw new RuntimeException("Only Super Admins can change user roles.");
+        if (!"ROLE_ADMIN".equals(role)) {
+            throw new RuntimeException("Only Admins can change customer/agent roles. Super Admin (CEO) has view-only oversight.");
         }
-        UserResponseDTO updated = profileService.updateUserRole(id, newRole);
+        UserResponseDTO updated = profileService.updateUserRole(id, newRole,
+                getActorIdOrNull(request), request.getHeader("X-User-Email"), role);
         return ResponseEntity.ok(ApiResponse.success("User role updated successfully", updated));
     }
 
@@ -113,14 +141,15 @@ public class ProfileController {
             jakarta.servlet.http.HttpServletRequest request,
             @PathVariable Long id) {
         String role = getRoleFromHeader(request);
-        if (!"ROLE_SUPER_ADMIN".equals(role)) {
-            throw new RuntimeException("Only Super Admins can delete user accounts.");
+        if (!"ROLE_ADMIN".equals(role)) {
+            throw new RuntimeException("Only Admins can delete customer/agent accounts. Super Admin (CEO) has view-only oversight.");
         }
-        profileService.deleteUser(id);
+        profileService.deleteUser(id,
+                getActorIdOrNull(request), request.getHeader("X-User-Email"), role);
         return ResponseEntity.ok(ApiResponse.success("User deleted successfully", "User with id " + id + " has been removed."));
     }
 
-    // ===== Activation Management (SUPER_ADMIN only) =====
+    // ===== Activation Management (ADMIN daily operations only) =====
 
     @PutMapping("/users/{id}/activate")
     public ResponseEntity<ApiResponse<UserResponseDTO>> toggleUserActive(
@@ -128,10 +157,11 @@ public class ProfileController {
             @PathVariable Long id,
             @RequestParam boolean active) {
         String role = getRoleFromHeader(request);
-        if (!"ROLE_SUPER_ADMIN".equals(role)) {
-            throw new RuntimeException("Only Super Admins can activate/deactivate accounts.");
+        if (!"ROLE_ADMIN".equals(role)) {
+            throw new RuntimeException("Only Admins can activate/deactivate customer/agent accounts. Super Admin (CEO) has view-only oversight.");
         }
-        UserResponseDTO updated = profileService.toggleUserActive(id, active);
+        UserResponseDTO updated = profileService.toggleUserActive(id, active,
+                getActorIdOrNull(request), request.getHeader("X-User-Email"), role);
         String action = active ? "activated" : "deactivated";
         return ResponseEntity.ok(ApiResponse.success("User " + action + " successfully", updated));
     }
@@ -179,6 +209,14 @@ public class ProfileController {
             throw new RuntimeException("User Role missing in request header X-User-Role.");
         }
         return role;
+    }
+
+    private Long getActorIdOrNull(jakarta.servlet.http.HttpServletRequest request) {
+        try {
+            return getUserIdFromHeader(request);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private void validateAdminAccess(jakarta.servlet.http.HttpServletRequest request) {

@@ -16,6 +16,7 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isSuperAdmin: boolean;
+  isAdmin: boolean;
   login: (newToken: string) => void;
   logout: (showToast?: boolean) => void;
   refreshUser: () => Promise<void>;
@@ -56,6 +57,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const navigate = useNavigate();
 
   const isSuperAdmin = user?.role === 'ROLE_SUPER_ADMIN';
+  const isAdmin = user?.role === 'ROLE_ADMIN';
 
   const login = (newToken: string) => {
     localStorage.setItem('admin_token', newToken);
@@ -118,7 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [navigate]);
 
   return (
-    <AuthContext.Provider value={{ token, user, isAuthenticated: !!token, isSuperAdmin, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ token, user, isAuthenticated: !!token, isSuperAdmin, isAdmin, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

@@ -7,7 +7,6 @@ import {
   KeyRound,
   Eye,
   EyeOff,
-  ShieldCheck,
   ArrowLeft,
   Shield,
 } from "lucide-react";
@@ -24,6 +23,7 @@ const ForgotPassword: React.FC = () => {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSendCode = async (e: React.FormEvent) => {
@@ -233,13 +233,25 @@ const ForgotPassword: React.FC = () => {
                     <div className='relative'>
                       <KeyRound className='absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400' />
                       <input
-                        type={showPassword ? "text" : "password"}
+                        type={showConfirmPassword ? "text" : "password"}
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         className='w-full pl-14 pr-12 py-4 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-yellow-500 focus:bg-white outline-none transition-all font-bold text-[#071a2a]'
                         placeholder='••••••••'
                         required
                       />
+                      <button
+                        type='button'
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                        className='absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-yellow-500 transition-colors'
+                      >
+                        {showConfirmPassword ? (
+                          <EyeOff className='w-5 h-5' />
+                        ) : (
+                          <Eye className='w-5 h-5' />
+                        )}
+                      </button>
                     </div>
                   </div>
                 </div>

@@ -22,6 +22,7 @@ public class HeaderAuthenticationFilter extends OncePerRequestFilter {
 
         String userId = request.getHeader("X-User-Id");
         String role = request.getHeader("X-User-Role");
+        String email = request.getHeader("X-User-Email");
 
         if (role != null && !role.trim().isEmpty()) {
             role = role.trim(); // Strip any hidden spaces
@@ -35,6 +36,8 @@ public class HeaderAuthenticationFilter extends OncePerRequestFilter {
 
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                     principal, null, Collections.singletonList(authority));
+            // Carry the gateway-supplied email for downstream use (e.g. activity recording).
+            authentication.setDetails(email != null ? email.trim() : null);
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
         }

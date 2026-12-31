@@ -20,9 +20,20 @@ public class InvoiceResponseDTO {
     private String paymentMethod;
     private String paymentStatus;
     private String senderName;
+    private String senderPhone;
+    private String senderStreet;
+    private String senderCity;
+    private String senderState;
+    private String senderZipCode;
     private String receiverName;
+    private String receiverPhone;
+    private String receiverStreet;
     private String receiverCity;
+    private String receiverState;
+    private String receiverZipCode;
     private String description;
     private Instant createdAt;
     private Instant paidAt;
+    private Long assignedAgentId;
+    private String assignedAgentName;
 }

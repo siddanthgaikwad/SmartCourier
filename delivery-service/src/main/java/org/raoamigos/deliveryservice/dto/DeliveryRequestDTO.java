@@ -10,6 +10,9 @@ public class DeliveryRequestDTO {
     @NotBlank(message = "Sender name is required")
     private String senderName;
 
+    @NotBlank(message = "Sender phone is required")
+    private String senderPhone;
+
     @NotNull(message = "Sender address is required")
     private AddressDTO senderAddress;
 

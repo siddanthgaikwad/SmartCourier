@@ -17,6 +17,7 @@ import org.raoamigos.deliveryservice.dto.InvoiceResponseDTO;
 import org.raoamigos.deliveryservice.entity.*;
 import org.raoamigos.deliveryservice.repository.DeliveryRepository;
 import org.raoamigos.deliveryservice.repository.InvoiceRepository;
+import org.raoamigos.deliveryservice.service.ActivityRecorder;
 import org.raoamigos.deliveryservice.service.PricingService;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
@@ -27,6 +28,8 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -40,6 +43,7 @@ class DeliveryServiceImplTest {
     @Mock private InvoiceRepository invoiceRepository;
     @Mock private PricingService pricingService;
     @Mock private RabbitTemplate rabbitTemplate;
+    @Mock private ActivityRecorder activityRecorder;
 
     @InjectMocks
     private DeliveryServiceImpl deliveryService;
@@ -49,6 +53,7 @@ class DeliveryServiceImplTest {
     private DeliveryRequestDTO buildRequestDTO(String paymentMethod) {
         DeliveryRequestDTO dto = new DeliveryRequestDTO();
         dto.setSenderName("Alice Sender");
+        dto.setSenderPhone("+91 9876543210");
         DeliveryRequestDTO.AddressDTO senderAddr = new DeliveryRequestDTO.AddressDTO();
         senderAddr.setStreet("1 Sender St"); senderAddr.setCity("Mumbai"); senderAddr.setState("MH"); senderAddr.setZipCode("400001");
         dto.setSenderAddress(senderAddr);
@@ -297,5 +302,87 @@ class DeliveryServiceImplTest {
         assertEquals("INV-123", dto.getInvoiceNumber());
         assertEquals("TRK12345678", dto.getTrackingNumber());
         assertEquals(99.0, dto.getAmount());
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // DELIVERY AGENT ASSIGNMENT + ACTIVITY
+    // ═══════════════════════════════════════════════════════════════════════
+
+    @Test
+    @DisplayName("assignAgent sets assignedAgentId/Name, saves and records DELIVERY_ASSIGNED")
+    void assignAgent_HappyPath() {
+        Delivery delivery = buildMockDelivery("PAY_NOW", DeliveryStatus.BOOKED);
+        when(deliveryRepository.findByTrackingNumber("TRK12345678")).thenReturn(Optional.of(delivery));
+        when(deliveryRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        Delivery result = deliveryService.assignAgent("TRK12345678", 55L, "Agent Ravi");
+
+        assertEquals(55L, result.getAssignedAgentId());
+        assertEquals("Agent Ravi", result.getAssignedAgentName());
+        verify(activityRecorder).record(eq("DELIVERY_ASSIGNED"), eq("TRK12345678"), contains("55"));
+    }
+
+    @Test
+    @DisplayName("assignAgent with null agentId throws and does not save")
+    void assignAgent_NullAgentId_Throws() {
+        assertThrows(IllegalArgumentException.class,
+                () -> deliveryService.assignAgent("TRK12345678", null, "Agent Ravi"));
+        verify(deliveryRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("getDeliveriesForAgent delegates to findByAssignedAgentId")
+    void getDeliveriesForAgent_Delegates() {
+        Delivery delivery = buildMockDelivery("PAY_NOW", DeliveryStatus.OUT_FOR_DELIVERY);
+        delivery.setAssignedAgentId(55L);
+        when(deliveryRepository.findByAssignedAgentId(55L)).thenReturn(List.of(delivery));
+
+        List<Delivery> result = deliveryService.getDeliveriesForAgent(55L);
+
+        assertEquals(1, result.size());
+        assertEquals(55L, result.get(0).getAssignedAgentId());
+    }
+
+    @Test
+    @DisplayName("createDelivery records SHIPMENT_CREATED activity for the customer")
+    void createDelivery_RecordsShipmentCreated() {
+        DeliveryRequestDTO request = buildRequestDTO("PAY_NOW");
+        when(pricingService.calculatePrice(2.5)).thenReturn(99.0);
+        when(deliveryRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(invoiceRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        Delivery result = deliveryService.createDelivery(request, 100L, "customer@test.com");
+
+        verify(activityRecorder).record(eq("SHIPMENT_CREATED"), eq(result.getTrackingNumber()),
+                anyString(), eq(100L), eq("customer@test.com"), eq("ROLE_CUSTOMER"),
+                eq(100L), eq("customer@test.com"));
+    }
+
+    @Test
+    @DisplayName("updateDeliveryStatus records STATUS_CHANGED, plus DELIVERED when delivered")
+    void updateDeliveryStatus_RecordsActivity() {
+        Delivery delivery = buildMockDelivery("PAY_NOW", DeliveryStatus.IN_TRANSIT);
+        when(deliveryRepository.findByTrackingNumber("TRK12345678")).thenReturn(Optional.of(delivery));
+        when(deliveryRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        deliveryService.updateDeliveryStatus("TRK12345678", DeliveryStatus.DELIVERED, null, "Left at door");
+
+        verify(activityRecorder).recordForCustomer(eq("STATUS_CHANGED"), eq("TRK12345678"),
+                contains("DELIVERED"), eq(100L), eq("customer@test.com"));
+        verify(activityRecorder).recordForCustomer(eq("DELIVERED"), eq("TRK12345678"),
+                anyString(), eq(100L), eq("customer@test.com"));
+    }
+
+    @Test
+    @DisplayName("markAsDelivered records DELIVERED activity")
+    void markAsDelivered_RecordsActivity() {
+        Delivery delivery = buildMockDelivery("PAY_NOW", DeliveryStatus.OUT_FOR_DELIVERY);
+        when(deliveryRepository.findByTrackingNumber("TRK12345678")).thenReturn(Optional.of(delivery));
+        when(deliveryRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        deliveryService.markAsDelivered("TRK12345678", "proof.jpg", "Signed");
+
+        verify(activityRecorder).recordForCustomer(eq("DELIVERED"), eq("TRK12345678"),
+                anyString(), eq(100L), eq("customer@test.com"));
     }
 }

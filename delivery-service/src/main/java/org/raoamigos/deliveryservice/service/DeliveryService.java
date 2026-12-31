@@ -23,4 +23,6 @@ public interface DeliveryService {
     List<Delivery> getDeliveriesByDateRange(Instant startDate, Instant endDate);
     List<Delivery> searchDeliveries(DeliveryStatus status, String city, Instant start, Instant end);
     InvoiceResponseDTO getInvoiceByTrackingNumber(String trackingNumber);
+    Delivery assignAgent(String trackingNumber, Long agentId, String agentName);
+    List<Delivery> getDeliveriesForAgent(Long agentId);
 }

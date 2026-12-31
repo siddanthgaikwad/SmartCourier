@@ -8,6 +8,7 @@ import org.raoamigos.authservice.dto.UserResponseDTO;
 import org.raoamigos.authservice.entity.Role;
 import org.raoamigos.authservice.entity.User;
 import org.raoamigos.authservice.repository.UserRepository;
+import org.raoamigos.authservice.service.ActivityLogService;
 import org.raoamigos.authservice.service.ProfileService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ import java.util.stream.Collectors;
 public class ProfileServiceImpl implements ProfileService {
 
     private final UserRepository userRepository;
+    private final ActivityLogService activityLogService;
 
     @Value("${file.profile-upload-dir:profile-uploads/}")
     private String profileUploadDir;
@@ -45,15 +47,15 @@ public class ProfileServiceImpl implements ProfileService {
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
 
         if (dto.getUsername() != null && !dto.getUsername().isBlank()) {
-            user.setUsername(dto.getUsername());
+            user.setUsername(dto.getUsername().trim());
         }
-        if (dto.getPhone() != null) user.setPhone(dto.getPhone());
-        if (dto.getStreet() != null) user.setStreet(dto.getStreet());
-        if (dto.getCity() != null) user.setCity(dto.getCity());
-        if (dto.getState() != null) user.setState(dto.getState());
-        if (dto.getZipCode() != null) user.setZipCode(dto.getZipCode());
+        if (dto.getPhone() != null) user.setPhone(dto.getPhone().trim());
+        if (dto.getStreet() != null) user.setStreet(dto.getStreet().trim());
+        if (dto.getCity() != null) user.setCity(dto.getCity().trim());
+        if (dto.getState() != null) user.setState(dto.getState().trim());
+        if (dto.getZipCode() != null) user.setZipCode(dto.getZipCode().trim());
 
-        User saved = userRepository.save(user);
+        User saved = userRepository.saveAndFlush(user);
         log.info("Profile updated for userId={}", userId);
         return mapToProfileDTO(saved);
     }
@@ -117,6 +119,13 @@ public class ProfileServiceImpl implements ProfileService {
     }
 
     @Override
+    public List<UserResponseDTO> getUsersByRole(Role role) {
+        return userRepository.findByRole(role).stream()
+                .map(this::mapToUserResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public UserResponseDTO getUserById(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
@@ -124,40 +133,92 @@ public class ProfileServiceImpl implements ProfileService {
     }
 
     @Override
-    public UserResponseDTO updateUserRole(Long targetUserId, String newRole) {
+    public UserResponseDTO updateUserRole(Long targetUserId, String newRole,
+                                          Long actorId, String actorEmail, String actorRole) {
         User user = userRepository.findById(targetUserId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + targetUserId));
 
-        Role role = Role.valueOf(newRole);
+        Role role;
+        try {
+            // Accepts ROLE_DELIVERY_AGENT and DELIVERY_AGENT (and the other roles).
+            role = Role.fromString(newRole);
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException(e.getMessage());
+        }
+        if (role == null) {
+            throw new RuntimeException("newRole is required. Valid roles: ROLE_SUPER_ADMIN, "
+                    + "ROLE_ADMIN, ROLE_CUSTOMER, ROLE_DELIVERY_AGENT");
+        }
+        if ("ROLE_SUPER_ADMIN".equals(actorRole)) {
+            throw new RuntimeException("Super Admin (CEO) has view-only oversight and cannot change roles.");
+        }
+        if ("ROLE_ADMIN".equals(actorRole)
+                && (user.getRole() == Role.ROLE_ADMIN || user.getRole() == Role.ROLE_SUPER_ADMIN
+                    || role == Role.ROLE_ADMIN || role == Role.ROLE_SUPER_ADMIN)) {
+            throw new RuntimeException("Admins can only switch customers and delivery agents; Admin accounts are created by the Super Admin (CEO).");
+        }
+        Role oldRole = user.getRole();
         user.setRole(role);
         User saved = userRepository.save(user);
+        recordActivity(actorId, actorEmail, actorRole, "ROLE_CHANGED", saved.getId(),
+                "Changed role of " + saved.getEmail() + " from " + oldRole + " to " + role);
         return mapToUserResponseDTO(saved);
     }
 
     @Override
-    public void deleteUser(Long userId) {
+    public void deleteUser(Long userId, Long actorId, String actorEmail, String actorRole) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
 
         if (user.getRole() == Role.ROLE_SUPER_ADMIN) {
             throw new RuntimeException("Cannot delete a Super Admin account.");
         }
+        if ("ROLE_SUPER_ADMIN".equals(actorRole)) {
+            throw new RuntimeException("Super Admin (CEO) has view-only oversight and cannot delete accounts.");
+        }
+        if ("ROLE_ADMIN".equals(actorRole) && user.getRole() == Role.ROLE_ADMIN) {
+            throw new RuntimeException("Admins cannot delete Admin accounts.");
+        }
 
+        String details = "Deleted " + user.getRole() + " account " + user.getEmail();
         userRepository.delete(user);
+        recordActivity(actorId, actorEmail, actorRole, "USER_DELETED", userId, details);
     }
 
     @Override
-    public UserResponseDTO toggleUserActive(Long userId, boolean active) {
+    public UserResponseDTO toggleUserActive(Long userId, boolean active,
+                                            Long actorId, String actorEmail, String actorRole) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
 
         if (user.getRole() == Role.ROLE_SUPER_ADMIN) {
             throw new RuntimeException("Cannot deactivate a Super Admin account.");
         }
+        if ("ROLE_SUPER_ADMIN".equals(actorRole)) {
+            throw new RuntimeException("Super Admin (CEO) has view-only oversight and cannot activate/deactivate accounts.");
+        }
+        if ("ROLE_ADMIN".equals(actorRole) && user.getRole() == Role.ROLE_ADMIN) {
+            throw new RuntimeException("Admins cannot activate/deactivate Admin accounts.");
+        }
 
         user.setActive(active);
         User saved = userRepository.save(user);
+        recordActivity(actorId, actorEmail, actorRole,
+                active ? "USER_ACTIVATED" : "USER_DEACTIVATED", saved.getId(),
+                (active ? "Activated " : "Deactivated ") + saved.getRole() + " account " + saved.getEmail());
         return mapToUserResponseDTO(saved);
+    }
+
+    private void recordActivity(Long actorId, String actorEmail, String actorRole,
+                                String action, Long entityId, String details) {
+        try {
+            if (activityLogService != null) {
+                activityLogService.record(actorId, actorEmail, actorRole, action, "USER",
+                        entityId != null ? String.valueOf(entityId) : null, details);
+            }
+        } catch (Exception e) {
+            log.warn("Activity recording failed for action={}: {}", action, e.getMessage());
+        }
     }
 
     // ---- Mapping Helpers ----

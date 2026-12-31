@@ -11,6 +11,16 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    public ResponseEntity<ApiResponse<String>> handleAuthenticationException(
+            org.springframework.security.core.AuthenticationException e) {
+        // e.g. BadCredentialsException from login: a client auth failure
+        // (401), not a server error. Message is safe to surface.
+        log.warn("Authentication failed: {}", e.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ApiResponse.error("Bad credentials"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<String>> handleException(Exception e) {
         log.error("Unexpected error occurred: {}", e.getMessage(), e);

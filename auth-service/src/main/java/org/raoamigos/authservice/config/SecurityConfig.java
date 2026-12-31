@@ -29,7 +29,8 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/signup", "/auth/login", "/auth/verify-otp", "/auth/resend-otp", "/auth/forgot-password", "/auth/reset-password", "/error", "/auth/admin/signup").permitAll()
-                        .requestMatchers("/auth/profile/**", "/auth/users/**", "/auth-admin/**").permitAll() // Secured via X-User-Id/X-User-Role headers from Gateway
+                        .requestMatchers("/auth/profile", "/auth/profile/**", "/auth/users/**", "/auth/agents", "/auth-admin/**").permitAll() // Secured via X-User-Id/X-User-Role headers from Gateway
+                        .requestMatchers("/auth/admin/activity", "/auth/my-activity", "/auth/activity/internal").permitAll() // Activity log; role/identity checked in ActivityController from gateway headers
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated()
                 )

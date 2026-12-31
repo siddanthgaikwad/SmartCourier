@@ -6,7 +6,7 @@ export const useAdminSignup = () => {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSignup = async (username: string, email: string, password: string, confirmPassword: string) => {
+  const handleSignup = async (username: string, email: string, password: string, confirmPassword: string, role?: string) => {
     if (!username || !email || !password) {
       toast.error('All fields are required');
       return false;
@@ -22,7 +22,10 @@ export const useAdminSignup = () => {
     
     setLoading(true);
     try {
-      await api.post('/auth/admin/signup', { username, email, password });
+      // Staff accounts via /auth-admin/signup: Super Admin creates Admins,
+      // Admin creates Delivery Agents (backend enforces this split). There is no
+      // /auth/admin/signup controller mapping.
+      await api.post('/auth-admin/signup', { username, email, password, ...(role ? { role } : {}) });
       setSubmitted(true);
       return true;
     } catch (err: any) {

@@ -49,7 +49,10 @@ const Login = () => {
       setTimeout(() => navigate('/dashboard'), 1000);
     } catch (err: any) {
       console.error(err);
-      toast.error(err.response?.data?.message || 'Login failed. Please verify your credentials.');
+      const status = err.response?.status;
+      toast.error(err.response?.data?.message
+        || (status ? `Login failed (HTTP ${status}). Please verify your credentials.`
+                   : 'Login failed. Cannot reach the server — is the backend running?'));
     } finally {
       setLoading(false);
     }

@@ -1,10 +1,11 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Package, LogOut } from 'lucide-react';
+import { LayoutDashboard, Package, Users, Truck, FileText, Activity, Settings, LogOut } from 'lucide-react';
 
 const Sidebar = () => {
   const navigate = useNavigate();
 
   const handleLogout = () => {
+    localStorage.removeItem('admin_token');
     localStorage.removeItem('token');
     navigate('/login');
   };
@@ -12,18 +13,23 @@ const Sidebar = () => {
   const navItems = [
     { name: 'Dashboard', path: '/dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { name: 'Deliveries', path: '/deliveries', icon: <Package className="w-5 h-5" /> },
+    { name: 'Users', path: '/users', icon: <Users className="w-5 h-5" /> },
+    { name: 'Delivery Agents', path: '/agents', icon: <Truck className="w-5 h-5" /> },
+    { name: 'Reports', path: '/reports', icon: <FileText className="w-5 h-5" /> },
+    { name: 'Activity', path: '/activity', icon: <Activity className="w-5 h-5" /> },
+    { name: 'Settings', path: '/settings', icon: <Settings className="w-5 h-5" /> },
   ];
 
   return (
     <aside className="w-64 bg-[#071a2a] text-white flex flex-col h-screen shadow-2xl z-20 transition-all duration-300">
-      <div className="h-20 flex items-center justify-center border-b border-white/5 px-4 group cursor-pointer relative overflow-hidden">
+      <button type="button" aria-label="Go to dashboard" title="Dashboard" onClick={() => navigate('/dashboard')} className="h-20 w-full flex items-center justify-center border-b border-white/5 px-4 group cursor-pointer relative overflow-hidden">
         <div className="flex items-center space-x-3 transition-transform duration-500 group-hover:scale-105 relative z-10">
           <div className="w-10 h-10 bg-yellow-500 rounded-xl flex items-center justify-center shadow-lg relative overflow-hidden transform group-hover:rotate-6 transition-all duration-500">
             <Package className="w-6 h-6 text-[#071a2a]" />
           </div>
           <span className="text-2xl font-black tracking-tight text-white">Smart<span className="text-yellow-500">Courier</span></span>
         </div>
-      </div>
+      </button>
 
       <nav className="flex-1 py-8 px-4 space-y-2.5 overflow-y-auto">
         {navItems.map((item) => (

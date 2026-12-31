@@ -14,6 +14,8 @@ public interface DeliveryRepository extends JpaRepository<Delivery, Long> {
 
     List<Delivery> findByCustomerId(Long customerId);
 
+    List<Delivery> findByAssignedAgentId(Long assignedAgentId);
+
     List<Delivery> findByCustomerIdAndStatusNot(Long customerId, DeliveryStatus status);
     List<Delivery> findByCustomerIdAndStatus(Long customerId, DeliveryStatus status);
 

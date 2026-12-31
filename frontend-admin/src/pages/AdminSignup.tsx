@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Truck, ArrowRight, ShieldCheck, UserPlus, ArrowLeft, Eye, EyeOff } from 'lucide-react';
-import toast from 'react-hot-toast';
-import api from '../services/api';
+import { Truck, ArrowRight, ShieldCheck, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 
 import { useAdminSignup } from '../hooks/useAdminSignup';
  

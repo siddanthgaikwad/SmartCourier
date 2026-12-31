@@ -19,7 +19,7 @@ interface ProfileData {
 }
 
 const AdminProfile = () => {
-  const { user, isSuperAdmin, refreshUser } = useAuth();
+  const { isSuperAdmin, refreshUser } = useAuth();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -41,6 +41,7 @@ const AdminProfile = () => {
   const [pwLoading, setPwLoading] = useState(false);
   const [showOld, setShowOld] = useState(false);
   const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [imageLoading, setImageLoading] = useState(false);
 
   useEffect(() => {
@@ -70,12 +71,25 @@ const AdminProfile = () => {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await api.put("/auth/profile", form);
+      const payload = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]));
+      const res = await api.put("/auth/profile", payload);
+      const data = res.data?.data ?? res.data;
+      if (data) {
+        setProfile(data);
+        setForm({
+          username: data.username || "",
+          phone: data.phone || "",
+          street: data.street || "",
+          city: data.city || "",
+          state: data.state || "",
+          zipCode: data.zipCode || "",
+        });
+      }
       toast.success("Profile updated successfully");
       refreshUser();
-      fetchProfile();
-    } catch (err) {
-      toast.error("Failed to update profile");
+    } catch (err: any) {
+      const msg = err.response?.data?.message || err.response?.data?.data?.username || err.response?.data?.data?.phone || err.response?.data?.data?.zipCode;
+      toast.error(msg ? `Failed to update profile: ${msg}` : `Failed to update profile${err.response?.status ? ` (HTTP ${err.response.status})` : ""}`);
     } finally {
       setSaving(false);
     }
@@ -388,14 +402,26 @@ const AdminProfile = () => {
             <div className='relative'>
               <Lock className='absolute left-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400' />
               <input
-                type={showNew ? "text" : "password"}
+                type={showConfirm ? "text" : "password"}
                 value={pwData.confirmPassword}
                 onChange={(e) =>
                   setPwData({ ...pwData, confirmPassword: e.target.value })
                 }
                 placeholder='••••••••'
-                className='w-full bg-gray-50 border-2 border-gray-200 text-gray-800 text-lg rounded-2xl focus:ring-0 focus:border-yellow-500 focus:bg-white pl-12 py-4 transition-all font-bold outline-none'
+                className='w-full bg-gray-50 border-2 border-gray-200 text-gray-800 text-lg rounded-2xl focus:ring-0 focus:border-yellow-500 focus:bg-white pl-12 pr-12 py-4 transition-all font-bold outline-none'
               />
+              <button
+                type='button'
+                onClick={() => setShowConfirm(!showConfirm)}
+                aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                className='absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-yellow-500 transition-colors'
+              >
+                {showConfirm ? (
+                  <EyeOff className='w-5 h-5' />
+                ) : (
+                  <Eye className='w-5 h-5' />
+                )}
+              </button>
             </div>
           </div>
 

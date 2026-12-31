@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.raoamigos.adminservice.client.DeliveryClient;
 import org.raoamigos.adminservice.client.TrackingClient;
 import org.raoamigos.adminservice.dto.ApiResponse;
+import org.raoamigos.adminservice.dto.AssignAgentRequestDTO;
 import org.raoamigos.adminservice.dto.DeliveryDTO;
 import org.raoamigos.adminservice.dto.TrackingEventDTO;
 import org.springframework.http.MediaType;
@@ -111,5 +112,20 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$.data.activeInTransit").value(50))
                 .andExpect(jsonPath("$.data.totalDelivered").value(450))
                 .andExpect(jsonPath("$.data.recentEvents").value(2));
+    }
+
+    @Test
+    void assignDeliveryAgent_ShouldProxyToDeliveryClient() throws Exception {
+        dummyDelivery.setAssignedAgentId(55L);
+        dummyDelivery.setAssignedAgentName("Agent Ravi");
+        when(deliveryClient.assignAgent(eq(TRACKING_NUMBER), any(AssignAgentRequestDTO.class)))
+                .thenReturn(ApiResponse.success("Assigned", dummyDelivery));
+
+        mockMvc.perform(put("/admin/deliveries/{trackingNumber}/assign", TRACKING_NUMBER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agentId\":55,\"agentName\":\"Agent Ravi\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.assignedAgentId").value(55))
+                .andExpect(jsonPath("$.data.assignedAgentName").value("Agent Ravi"));
     }
 }

@@ -3,19 +3,17 @@ spring:
     name: api-gateway
   config:
     import: optional:configserver:http://${CONFIG_SERVER_HOST:localhost}:8888
-eureka:
-  client:
-    service-url:
-      defaultZone: http://${EUREKA_HOST:localhost}:8761/eureka/
-  instance:
-    prefer-ip-address: true
   cloud:
     gateway:
       routes:
-        - id: auth-service-fixed
+        - id: auth-public-route
           uri: lb://AUTH-SERVICE
           predicates:
-            - Path=/auth/profile, /auth/users/**
+            - Path=/auth/login, /auth/signup, /auth/forgot-password, /auth/reset-password, /auth/verify-otp, /auth/resend-otp
+        - id: auth-secured-route
+          uri: lb://AUTH-SERVICE
+          predicates:
+            - Path=/auth/profile, /auth/profile/**, /auth/users/**, /auth/agents, /auth/admin/activity, /auth/my-activity, /auth/change-password
           filters:
             - AuthenticationFilter
         - id: auth-admin-route
@@ -24,6 +22,37 @@ eureka:
             - Path=/auth-admin/**
           filters:
             - AuthenticationFilter
+        - id: delivery-service
+          uri: lb://DELIVERY-SERVICE
+          predicates:
+            - Path=/deliveries/**
+          filters:
+            - AuthenticationFilter
+        - id: feedback-service
+          uri: lb://DELIVERY-SERVICE
+          predicates:
+            - Path=/feedback/**
+          filters:
+            - AuthenticationFilter
+        - id: tracking-service
+          uri: lb://TRACKING-SERVICE
+          predicates:
+            - Path=/tracking/**
+          filters:
+            - AuthenticationFilter
+        - id: admin-service
+          uri: lb://ADMIN-SERVICE
+          predicates:
+            - Path=/admin/**
+          filters:
+            - AuthenticationFilter
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://${EUREKA_HOST:localhost}:8761/eureka/
+  instance:
+    prefer-ip-address: true
 
 management:
   tracing:

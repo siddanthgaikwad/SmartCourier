@@ -10,8 +10,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${GMAIL_USERNAME:your-email@gmail.com}
-    password: ${GMAIL_APP_PASSWORD:your-app-password}
+    username: ${GMAIL_USERNAME:}
+    password: ${GMAIL_APP_PASSWORD:}
     properties:
       mail:
         smtp:
@@ -24,9 +24,10 @@ spring:
           writetimeout: 5000
 
 notification:
-  from-email: ${GMAIL_USERNAME:your-email@gmail.com}
+  from-email: ${GMAIL_USERNAME:}
   from-name: SmartCourier
   frontend-base-url: http://localhost:5173
+  otp-dev-mode: ${OTP_DEV_MODE:false}
 
 eureka:
   client:

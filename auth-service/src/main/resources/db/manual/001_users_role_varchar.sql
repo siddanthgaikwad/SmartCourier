@@ -1,0 +1,23 @@
+-- One-time migration for existing SmartCourier databases.
+--
+-- Problem: `users.role` was created by Hibernate (ddl-auto=update) as a
+-- MySQL ENUM containing only the roles known at first boot
+-- (ROLE_SUPER_ADMIN, ROLE_ADMIN, ROLE_CUSTOMER). Hibernate never alters an
+-- existing ENUM when a new Java enum value is added, so creating a
+-- ROLE_DELIVERY_AGENT account fails with:
+--   Data truncated for column 'role' at row 1
+--
+-- Fix: convert the column to VARCHAR(32). Existing role values are kept
+-- as-is; no rows are deleted or changed. Safe to run more than once
+-- (modifying a VARCHAR(32) column to VARCHAR(32) is a no-op in effect).
+--
+-- Run against the running MySQL container, e.g.:
+--   docker compose exec -e MYSQL_PWD="$DB_PASSWORD" mysql-db \
+--     mysql -uroot auth_db < auth-service/src/main/resources/db/manual/001_users_role_varchar.sql
+-- or paste the statement below into the MySQL CLI.
+--
+-- Fresh databases do not need this: User.role now declares
+-- columnDefinition = "varchar(32) not null", so new tables are created
+-- with a VARCHAR column from the start.
+
+ALTER TABLE users MODIFY COLUMN role VARCHAR(32) NOT NULL;

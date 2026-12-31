@@ -20,6 +20,7 @@ interface DeliveryDetails {
   id: number;
   trackingNumber: string;
   senderName: string;
+  senderPhone?: string | null;
   senderAddress: Address;
   receiverName: string;
   receiverPhone: string;

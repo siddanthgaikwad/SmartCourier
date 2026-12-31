@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { formatDate, formatTime } from '../utils/dateFormat';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { 
   Package, 
   Truck, 
@@ -14,8 +14,7 @@ import {
   Scale,
   IndianRupee,
   FileText,
-  Image as ImageIcon,
-  ExternalLink
+  Image as ImageIcon
 } from 'lucide-react';
 import { trackingService, deliveryService } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -90,7 +89,7 @@ const Track: React.FC = () => {
     }
   };
 
-  const getStatusColor = (status: string, isLatest: boolean) => {
+  const getStatusColor = (_status: string, isLatest: boolean) => {
     if (!isLatest) return 'bg-yellow-50 text-yellow-500 border border-yellow-100';
     return 'bg-yellow-500 text-[#071a2a]';
   };
@@ -312,8 +311,11 @@ const Track: React.FC = () => {
             <div className="bg-yellow-500 text-[#071a2a] rounded-[40px] p-8 shadow-xl relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
               <h4 className="text-xl font-black mb-4">Need Help?</h4>
-              <p className="text-[#071a2a]/70 font-bold text-sm mb-6">If you have any questions regarding your shipment, our support team is available 24/7.</p>
-              <button className="w-full bg-[#071a2a] text-yellow-500 font-black py-4 rounded-2xl hover:bg-[#0c2d48] transition-all shadow-lg">
+              <p className="text-[#071a2a]/70 font-bold text-sm mb-6">If you have any questions regarding your shipment, please reach out through Contact Support and include your tracking number.</p>
+              <button
+                onClick={() => navigate(`/contact-support?type=ISSUE&trackingNumber=${encodeURIComponent(trackingNumber ?? '')}`)}
+                className="w-full bg-[#071a2a] text-yellow-500 font-black py-4 rounded-2xl hover:bg-[#0c2d48] transition-all shadow-lg"
+              >
                 CONTACT SUPPORT
               </button>
             </div>

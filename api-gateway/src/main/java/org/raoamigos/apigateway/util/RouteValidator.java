@@ -15,6 +15,8 @@ public class RouteValidator {
             "/auth/login",
             "/auth/forgot-password",
             "/auth/reset-password",
+            "/auth/verify-otp",
+            "/auth/resend-otp",
             "/auth/profile/image",
             "/tracking/documents/file/",
             "/eureka"

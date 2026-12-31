@@ -14,4 +14,6 @@ public class DeliveryDTO {
     private String paymentMethod;
     private String paymentStatus;
     private java.util.Map<String, String> receiverAddress;
+    private Long assignedAgentId;
+    private String assignedAgentName;
 }

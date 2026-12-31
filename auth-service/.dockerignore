@@ -1,2 +1,11 @@
-**
-!target/*.jar
+target/
+.git
+.gitignore
+.gitattributes
+.idea/
+*.iml
+.vscode/
+*.log
+.DS_Store
+Dockerfile
+.dockerignore

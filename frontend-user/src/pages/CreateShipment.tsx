@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, MapPin, Box, ArrowRight, ArrowLeft, IndianRupee, CreditCard, Banknote, AlertTriangle } from 'lucide-react';
-import { deliveryService, profileService } from '../services/api';
 import toast from 'react-hot-toast';
 import LoadingSpinner from '../components/LoadingSpinner';
 import CustomDatePicker from '../components/Shared/CustomDatePicker';
@@ -60,9 +59,13 @@ const CreateShipment: React.FC = () => {
  
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const phoneRegex = /^[0-9]{10}$/;
-    if (!phoneRegex.test(formData.receiverPhone)) {
-      toast.error('Please enter a valid 10-digit phone number');
+    const phoneRegex = /^(\+91[\s-]?)?[0-9]{10}$/;
+    if (!phoneRegex.test(formData.senderPhone.trim()) || !phoneRegex.test(formData.receiverPhone.trim())) {
+      toast.error('Please enter valid sender and receiver phone numbers');
+      return;
+    }
+    if (!/^[0-9]{6}$/.test(formData.senderAddress.zipCode.trim()) || !/^[0-9]{6}$/.test(formData.receiverAddress.zipCode.trim())) {
+      toast.error('Please enter valid 6-digit PIN codes');
       return;
     }
     setShowConfirmModal(true);
@@ -125,6 +128,13 @@ const CreateShipment: React.FC = () => {
                   onChange={(e) => handleChange('senderName', '', e.target.value)}
                   className="w-full px-6 py-4 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-yellow-500 focus:bg-white transition-all font-bold outline-none"
                   placeholder="Your Name" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-[10px] font-black text-gray-400 mb-2 uppercase tracking-[0.2em]">Phone Number</label>
+                <input required type="tel" value={formData.senderPhone}
+                  onChange={(e) => handleChange('senderPhone', '', e.target.value)}
+                  className="w-full px-6 py-4 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-yellow-500 focus:bg-white transition-all font-bold outline-none"
+                  placeholder="+91 9876543210" />
               </div>
               <div className="md:col-span-2">
                 <label className="block text-[10px] font-black text-gray-400 mb-2 uppercase tracking-[0.2em]">Street Address</label>
@@ -258,7 +268,7 @@ const CreateShipment: React.FC = () => {
                 </div>
                 <div>
                   <p className="font-black text-[#071a2a] text-lg">Pay Now</p>
-                  <p className="text-gray-400 text-sm font-medium">Online payment (Razorpay)</p>
+                  <p className="text-gray-400 text-sm font-medium">Pay now (no card charged yet)</p>
                 </div>
               </div>
             </div>

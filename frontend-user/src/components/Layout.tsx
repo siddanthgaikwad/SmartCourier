@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Package, Github, Twitter, Linkedin, User, LogOut } from 'lucide-react';
+import { Package, User, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const Layout: React.FC = () => {
@@ -32,11 +32,13 @@ const Layout: React.FC = () => {
             </Link>
 
             {/* Desktop Navigation */}
-            <div className="hidden md:flex items-center space-x-8">
+            <div className="hidden lg:flex items-center space-x-6 xl:space-x-8">
               <Link to="/" className="font-medium transition-colors text-gray-300 hover:text-white">How it works</Link>
+              <Link to="/help" className="font-medium transition-colors text-gray-300 hover:text-white">Support</Link>
               {isLoggedIn ? (
                 <>
                   <Link to="/dashboard" className="font-medium transition-colors text-gray-300 hover:text-white">My Dashboard</Link>
+                  <Link to="/my-activity" className="font-medium transition-colors text-gray-300 hover:text-white">My Activity</Link>
                   <Link to="/profile" className="flex items-center gap-2 font-medium transition-colors text-gray-300 hover:text-white">
                     <User className="w-4 h-4" />
                     My Profile
@@ -89,17 +91,17 @@ const Layout: React.FC = () => {
               <h4 className="text-lg font-bold mb-6 text-white">Quick Links</h4>
               <ul className="space-y-4 text-gray-500 font-medium">
                 <li><Link to="/" className="hover:text-yellow-500 transition-colors">Track Package</Link></li>
-                <li><Link to="#" className="hover:text-yellow-500 transition-colors">Shipping Rates</Link></li>
-                <li><Link to="#" className="hover:text-yellow-500 transition-colors">Service Points</Link></li>
+                <li><Link to="/shipping-rates" className="hover:text-yellow-500 transition-colors">Shipping Rates</Link></li>
+                <li><Link to="/service-points" className="hover:text-yellow-500 transition-colors">Service Points</Link></li>
               </ul>
             </div>
 
             <div>
               <h4 className="text-lg font-bold mb-6 text-white">Support</h4>
               <ul className="space-y-4 text-gray-500 font-medium">
-                <li><Link to="#" className="hover:text-yellow-500 transition-colors">Help Center</Link></li>
-                <li><Link to="#" className="hover:text-yellow-500 transition-colors">Contact Support</Link></li>
-                <li><Link to="#" className="hover:text-yellow-500 transition-colors">API Docs</Link></li>
+                <li><Link to="/help" className="hover:text-yellow-500 transition-colors">Help Center</Link></li>
+                <li><Link to="/contact-support" className="hover:text-yellow-500 transition-colors">Contact Support</Link></li>
+                <li><Link to="/api-docs" className="hover:text-yellow-500 transition-colors">API Docs</Link></li>
               </ul>
             </div>
           </div>
@@ -109,8 +111,8 @@ const Layout: React.FC = () => {
               &copy; {new Date().getFullYear()} SmartCourier Logistics India.
             </p>
             <div className="flex space-x-6 mt-4 md:mt-0 text-sm text-gray-500 font-medium">
-              <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
-              <a href="#" className="hover:text-white transition-colors">Terms of Service</a>
+              <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
+              <Link to="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
             </div>
           </div>
         </div>

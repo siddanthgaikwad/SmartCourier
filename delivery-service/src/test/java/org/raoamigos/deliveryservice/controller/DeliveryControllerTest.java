@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -48,6 +49,7 @@ class DeliveryControllerTest {
     private DeliveryRequestDTO buildRequestDTO() {
         DeliveryRequestDTO dto = new DeliveryRequestDTO();
         dto.setSenderName("Alice");
+        dto.setSenderPhone("+91 9876543210");
         DeliveryRequestDTO.AddressDTO senderAddr = new DeliveryRequestDTO.AddressDTO();
         senderAddr.setStreet("1 St"); senderAddr.setCity("Mumbai"); senderAddr.setState("MH"); senderAddr.setZipCode("400001");
         dto.setSenderAddress(senderAddr);
@@ -176,4 +178,139 @@ class DeliveryControllerTest {
                 .andExpect(jsonPath("$.data[0].trackingNumber").value("TRK1"));
     }
 
+
+    @Test
+    @DisplayName("PUT /deliveries/{tracking}/assign as ADMIN assigns agent")
+    void assignAgent_Admin_Returns200WithAssignedFields() throws Exception {
+        Delivery delivery = Delivery.builder().trackingNumber("TRK123")
+                .assignedAgentId(55L).assignedAgentName("Agent Ravi").build();
+        when(deliveryService.assignAgent("TRK123", 55L, "Agent Ravi")).thenReturn(delivery);
+
+        mockMvc.perform(put("/deliveries/TRK123/assign")
+                        .header("X-User-Id", "1")
+                        .header("X-User-Role", "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agentId\":55,\"agentName\":\"Agent Ravi\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.assignedAgentId").value(55))
+                .andExpect(jsonPath("$.data.assignedAgentName").value("Agent Ravi"));
+    }
+
+    @Test
+    @DisplayName("PUT assign without agentId returns 400")
+    void assignAgent_MissingAgentId_Returns400() throws Exception {
+        mockMvc.perform(put("/deliveries/TRK123/assign")
+                        .header("X-User-Role", "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agentName\":\"Agent Ravi\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("PUT assign as CUSTOMER returns 403")
+    void assignAgent_Customer_Returns403() throws Exception {
+        mockMvc.perform(put("/deliveries/TRK123/assign")
+                        .header("X-User-Id", "100")
+                        .header("X-User-Role", "CUSTOMER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agentId\":55}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /deliveries/agent/my scopes by agent X-User-Id")
+    void getAgentMy_ReturnsAssignedOnly() throws Exception {
+        Delivery d1 = Delivery.builder().trackingNumber("TRK1").assignedAgentId(55L).build();
+        when(deliveryService.getDeliveriesForAgent(55L)).thenReturn(List.of(d1));
+
+        mockMvc.perform(get("/deliveries/agent/my")
+                        .header("X-User-Id", "55")
+                        .header("X-User-Role", "DELIVERY_AGENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].trackingNumber").value("TRK1"))
+                .andExpect(jsonPath("$.data[0].assignedAgentId").value(55));
+        verify(deliveryService).getDeliveriesForAgent(55L);
+    }
+
+    @Test
+    @DisplayName("GET /deliveries/agent/my as CUSTOMER returns 403")
+    void getAgentMy_Customer_Returns403() throws Exception {
+        mockMvc.perform(get("/deliveries/agent/my")
+                        .header("X-User-Id", "100")
+                        .header("X-User-Role", "CUSTOMER"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Agent can update status of own assigned delivery")
+    void updateStatus_AgentOwn_Returns200() throws Exception {
+        Delivery assigned = Delivery.builder().trackingNumber("TRK123").assignedAgentId(55L).build();
+        Delivery updated = Delivery.builder().trackingNumber("TRK123")
+                .assignedAgentId(55L).status(DeliveryStatus.OUT_FOR_DELIVERY).build();
+        when(deliveryService.getDeliveryByTrackingNumber("TRK123")).thenReturn(assigned);
+        when(deliveryService.updateDeliveryStatus(eq("TRK123"), eq(DeliveryStatus.OUT_FOR_DELIVERY), any(), any()))
+                .thenReturn(updated);
+
+        mockMvc.perform(put("/deliveries/TRK123/status")
+                        .param("status", "OUT_FOR_DELIVERY")
+                        .header("X-User-Id", "55")
+                        .header("X-User-Role", "ROLE_DELIVERY_AGENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("OUT_FOR_DELIVERY"));
+    }
+
+    @Test
+    @DisplayName("Agent cannot update status of another agent's delivery (403)")
+    void updateStatus_AgentOther_Returns403() throws Exception {
+        Delivery assigned = Delivery.builder().trackingNumber("TRK123").assignedAgentId(99L).build();
+        when(deliveryService.getDeliveryByTrackingNumber("TRK123")).thenReturn(assigned);
+
+        mockMvc.perform(put("/deliveries/TRK123/status")
+                        .param("status", "OUT_FOR_DELIVERY")
+                        .header("X-User-Id", "55")
+                        .header("X-User-Role", "DELIVERY_AGENT"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Agent cannot mark another agent's delivery delivered (403), own works")
+    void markDelivered_AgentOwnership() throws Exception {
+        Delivery others = Delivery.builder().trackingNumber("TRK999").assignedAgentId(99L).build();
+        when(deliveryService.getDeliveryByTrackingNumber("TRK999")).thenReturn(others);
+
+        mockMvc.perform(put("/deliveries/TRK999/deliver")
+                        .param("proofImagePath", "proof.jpg")
+                        .header("X-User-Id", "55")
+                        .header("X-User-Role", "DELIVERY_AGENT"))
+                .andExpect(status().isForbidden());
+
+        Delivery own = Delivery.builder().trackingNumber("TRK123").assignedAgentId(55L).build();
+        Delivery delivered = Delivery.builder().trackingNumber("TRK123")
+                .assignedAgentId(55L).status(DeliveryStatus.DELIVERED).build();
+        when(deliveryService.getDeliveryByTrackingNumber("TRK123")).thenReturn(own);
+        when(deliveryService.markAsDelivered(eq("TRK123"), eq("proof.jpg"), any())).thenReturn(delivered);
+
+        mockMvc.perform(put("/deliveries/TRK123/deliver")
+                        .param("proofImagePath", "proof.jpg")
+                        .header("X-User-Id", "55")
+                        .header("X-User-Role", "DELIVERY_AGENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DELIVERED"));
+    }
+
+    @Test
+    @DisplayName("CEO model: SUPER_ADMIN cannot assign or change status (403), view-only oversight")
+    void superAdmin_CannotAssignOrChangeStatus_Returns403() throws Exception {
+        mockMvc.perform(put("/deliveries/TRK123/assign")
+                        .header("X-User-Id", "1")
+                        .header("X-User-Role", "SUPER_ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agentId\":55}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/deliveries/TRK123/status")
+                        .param("status", "IN_TRANSIT")
+                        .header("X-User-Id", "1")
+                        .header("X-User-Role", "SUPER_ADMIN"))
+                .andExpect(status().isForbidden());
+    }
 }

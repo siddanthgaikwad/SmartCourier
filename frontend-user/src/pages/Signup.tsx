@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Truck, ArrowRight, ShieldCheck, Eye, EyeOff, KeyRound } from 'lucide-react';
+import { Truck, ArrowRight, Eye, EyeOff, KeyRound } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api, authService } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -33,7 +33,7 @@ const Signup: React.FC = () => {
     setLoading(true);
     try {
       await api.post('/auth/signup', { ...formData, role: 'ROLE_CUSTOMER' });
-      toast.success('Registration successful! Check your email for the OTP.');
+      toast.success('Registration successful! A verification code has been sent to your email.');
       setShowOtpModal(true);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Registration failed.');
@@ -63,7 +63,7 @@ const Signup: React.FC = () => {
   const handleResendOtp = async () => {
     try {
       await authService.resendOtp(formData.email);
-      toast.success('New OTP sent to your email!');
+      toast.success('A new verification code has been sent to your email.');
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to resend OTP.');
     }
@@ -95,7 +95,7 @@ const Signup: React.FC = () => {
             </div>
             <h1 className="text-4xl font-black text-white tracking-tight">Smart<span className="text-yellow-500">Courier</span></h1>
           </div>
-          <p className="text-gray-300 text-lg mb-12 max-w-md">Join India's fastest growing delivery network. Sign up to enjoy seamless doorstep pickups and real-time tracking.</p>
+          <p className="text-gray-300 text-lg mb-12 max-w-md">Create your account to book shipments, arrange doorstep pickup, and follow every tracking update.</p>
           
           <img 
             src="/delivery-hero.png" 
@@ -217,7 +217,7 @@ const Signup: React.FC = () => {
             </div>
             <h3 className="text-2xl font-black text-center text-[#071a2a] mb-2">Verify Your Email</h3>
             <p className="text-center text-gray-500 mb-8 font-medium">
-              We've sent a 6-digit OTP to <br/><span className="text-[#071a2a] font-black">{formData.email}</span>
+              We've sent a 6-digit verification code to <br/><span className="text-[#071a2a] font-black">{formData.email}</span>
             </p>
             
             <form onSubmit={handleVerifyOtp} className="space-y-6">

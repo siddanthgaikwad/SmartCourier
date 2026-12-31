@@ -1,24 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { formatDate } from '../utils/dateFormat';
-import { Search, Shield, Crown, User, Trash2, Download, UserPlus, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Search, Shield, Crown, User, Truck, Trash2, Download, UserPlus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import LoadingSpinner from '../components/LoadingSpinner';
 
-interface UserData {
-  id: number;
-  username: string;
-  email: string;
-  role: string;
-  phone: string;
-  city: string;
-  state: string;
-  profileImagePath: string;
-  createdAt: string;
-  active: boolean;
-}
 
 import { useUsers } from '../hooks/useUsers';
  
@@ -26,18 +13,21 @@ const roleColors: Record<string, string> = {
   ROLE_SUPER_ADMIN: 'bg-yellow-500/10 text-yellow-600 border-yellow-500/30',
   ROLE_ADMIN: 'bg-blue-500/10 text-blue-600 border-blue-500/30',
   ROLE_CUSTOMER: 'bg-green-500/10 text-green-600 border-green-500/30',
+  ROLE_DELIVERY_AGENT: 'bg-purple-500/10 text-purple-600 border-purple-500/30',
 };
  
 const roleIcons: Record<string, React.ReactNode> = {
   ROLE_SUPER_ADMIN: <Crown className="w-3.5 h-3.5" />,
   ROLE_ADMIN: <Shield className="w-3.5 h-3.5" />,
   ROLE_CUSTOMER: <User className="w-3.5 h-3.5" />,
+  ROLE_DELIVERY_AGENT: <Truck className="w-3.5 h-3.5" />,
 };
  
 const roleLabels: Record<string, string> = {
   ROLE_SUPER_ADMIN: 'SUPER ADMIN',
   ROLE_ADMIN: 'ADMIN',
   ROLE_CUSTOMER: 'CUSTOMER',
+  ROLE_DELIVERY_AGENT: 'DELIVERY AGENT',
 };
  
 const UsersPage = () => {
@@ -51,8 +41,9 @@ const UsersPage = () => {
     handleDelete
   } = useUsers();
  
-  const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState('ALL');
+  const [searchParams] = useSearchParams();
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('search') ?? '');
+  const [roleFilter, setRoleFilter] = useState(searchParams.get('role') ?? 'ALL');
  
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -90,17 +81,18 @@ const UsersPage = () => {
                           u.email.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
     
-    // Admin restriction: only see customers
-    if (!isSuperAdmin && u.role !== 'ROLE_CUSTOMER') return false;
+    // Admin restriction: only see customers and delivery agents
+    if (!isSuperAdmin && u.role !== 'ROLE_CUSTOMER' && u.role !== 'ROLE_DELIVERY_AGENT') return false;
     
     return matchesSearch && matchesRole;
   });
 
   const stats = {
-    total: isSuperAdmin ? users.length : users.filter(u => u.role === 'ROLE_CUSTOMER').length,
+    total: isSuperAdmin ? users.length : users.filter(u => u.role === 'ROLE_CUSTOMER' || u.role === 'ROLE_DELIVERY_AGENT').length,
     superAdmins: users.filter(u => u.role === 'ROLE_SUPER_ADMIN').length,
     admins: users.filter(u => u.role === 'ROLE_ADMIN').length,
     customers: users.filter(u => u.role === 'ROLE_CUSTOMER').length,
+    deliveryAgents: users.filter(u => u.role === 'ROLE_DELIVERY_AGENT').length,
   };
 
   // Pagination Logic
@@ -119,7 +111,7 @@ const UsersPage = () => {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>
           <h1 className="text-4xl font-black text-blue-900 tracking-tighter">Users</h1>
-          <p className="text-gray-500 font-bold mt-1">See and manage all user accounts</p>
+          <p className="text-gray-500 font-bold mt-1">{isSuperAdmin ? 'Super Admin oversight: see and manage all user accounts' : 'Admin oversight: look over customers and delivery agents'}</p>
         </div>
         {isSuperAdmin && (
           <div className="flex gap-4">
@@ -163,27 +155,26 @@ const UsersPage = () => {
       </div>
 
       {/* Stats Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-5 shadow-md border border-gray-100">
-          <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">{isSuperAdmin ? 'Total Users' : 'Total Customers'}</p>
-          <h4 className="text-3xl font-black text-blue-900">{stats.total}</h4>
-        </div>
-        {isSuperAdmin && (
-          <>
-            <div className="bg-white rounded-2xl p-5 shadow-md border border-gray-100">
-              <p className="text-[10px] font-black text-yellow-600 uppercase tracking-widest mb-1">Super Admins</p>
-              <h4 className="text-3xl font-black text-yellow-600">{stats.superAdmins}</h4>
-            </div>
-            <div className="bg-white rounded-2xl p-5 shadow-md border border-gray-100">
-              <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest mb-1">Admins</p>
-              <h4 className="text-3xl font-black text-blue-600">{stats.admins}</h4>
-            </div>
-          </>
-        )}
-        <div className="bg-white rounded-2xl p-5 shadow-md border border-gray-100">
-          <p className="text-[10px] font-black text-green-600 uppercase tracking-widest mb-1">Customers</p>
-          <h4 className="text-3xl font-black text-green-600">{stats.customers}</h4>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        {[
+          { label: isSuperAdmin ? 'Total Users' : 'Customers + Agents', value: stats.total, filter: 'ALL', labelCls: 'text-gray-400', valueCls: 'text-blue-900', show: true },
+          { label: 'Super Admins', value: stats.superAdmins, filter: 'ROLE_SUPER_ADMIN', labelCls: 'text-yellow-600', valueCls: 'text-yellow-600', show: isSuperAdmin },
+          { label: 'Admins', value: stats.admins, filter: 'ROLE_ADMIN', labelCls: 'text-blue-600', valueCls: 'text-blue-600', show: isSuperAdmin },
+          { label: 'Customers', value: stats.customers, filter: 'ROLE_CUSTOMER', labelCls: 'text-green-600', valueCls: 'text-green-600', show: true },
+          { label: 'Delivery Agents', value: stats.deliveryAgents, filter: 'ROLE_DELIVERY_AGENT', labelCls: 'text-purple-600', valueCls: 'text-purple-600', show: true },
+        ].filter((card) => card.show).map((card) => (
+          <button
+            key={card.filter}
+            type="button"
+            aria-pressed={roleFilter === card.filter}
+            title={`Show ${card.label.toLowerCase()}`}
+            onClick={() => { setRoleFilter(card.filter); setCurrentPage(1); }}
+            className={`bg-white rounded-2xl p-5 shadow-md border text-left transition-all hover:-translate-y-0.5 hover:shadow-lg cursor-pointer ${roleFilter === card.filter ? 'border-yellow-500 ring-4 ring-yellow-500/20' : 'border-gray-100'}`}
+          >
+            <p className={`text-[10px] font-black uppercase tracking-widest mb-1 ${card.labelCls}`}>{card.label}</p>
+            <h4 className={`text-3xl font-black ${card.valueCls}`}>{card.value}</h4>
+          </button>
+        ))}
       </div>
 
       {/* Filter Bar */}
@@ -195,17 +186,17 @@ const UsersPage = () => {
               type="text"
               placeholder="Search by name or email..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
               className="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl py-3 pl-12 pr-4 font-bold text-blue-900 focus:bg-white focus:border-yellow-500 focus:ring-4 focus:ring-yellow-500/10 outline-none transition-all"
             />
           </div>
           <div className="flex gap-2">
-            {['ALL', 'ROLE_SUPER_ADMIN', 'ROLE_ADMIN', 'ROLE_CUSTOMER']
-              .filter(role => isSuperAdmin || role === 'ROLE_CUSTOMER' || role === 'ALL')
+            {['ALL', 'ROLE_SUPER_ADMIN', 'ROLE_ADMIN', 'ROLE_CUSTOMER', 'ROLE_DELIVERY_AGENT']
+              .filter(role => isSuperAdmin || role === 'ROLE_CUSTOMER' || role === 'ROLE_DELIVERY_AGENT' || role === 'ALL')
               .map(role => (
                 <button
                   key={role}
-                  onClick={() => setRoleFilter(role)}
+                  onClick={() => { setRoleFilter(role); setCurrentPage(1); }}
                   className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
                     roleFilter === role
                       ? 'bg-blue-900 text-yellow-500 shadow-lg'
@@ -261,14 +252,14 @@ const UsersPage = () => {
                     </td>
                     <td className="px-8 py-5 text-sm font-bold text-gray-500">{u.email}</td>
                     <td className="px-8 py-5">
-                      {isSuperAdmin && u.role !== 'ROLE_SUPER_ADMIN' ? (
+                      {!isSuperAdmin && u.role !== 'ROLE_SUPER_ADMIN' && u.role !== 'ROLE_ADMIN' ? (
                         <select
                           value={u.role}
                           onChange={(e) => handleRoleChange(u.id, e.target.value)}
                           className={`px-3 py-1.5 rounded-full text-xs font-black tracking-widest border appearance-none cursor-pointer ${roleColors[u.role]}`}
                         >
                           <option value="ROLE_CUSTOMER">CUSTOMER</option>
-                          <option value="ROLE_ADMIN">ADMIN</option>
+                          <option value="ROLE_DELIVERY_AGENT">DELIVERY AGENT</option>
                         </select>
                       ) : (
                         <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black tracking-widest border ${roleColors[u.role]}`}>

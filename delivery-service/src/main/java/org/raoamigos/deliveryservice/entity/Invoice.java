@@ -33,12 +33,14 @@ public class Invoice {
     @Column(nullable = false)
     private Double weightKg;
 
+    // VARCHAR, not MySQL ENUM: ddl-auto:update never widens an existing ENUM,
+    // so a new enum value would fail with ERROR 1265 (data truncated).
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "payment_method", nullable = false, length = 32, columnDefinition = "varchar(32) not null")
     private PaymentMethod paymentMethod;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "payment_status", nullable = false, length = 32, columnDefinition = "varchar(32) not null")
     private PaymentStatus paymentStatus;
 
     private Instant paidAt;

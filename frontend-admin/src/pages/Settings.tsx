@@ -7,8 +7,10 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
+import { useAuth } from "../contexts/AuthContext";
 
 const Settings = () => {
+  const { isSuperAdmin } = useAuth();
   const [formData, setFormData] = useState({
     username: "",
     email: "",
@@ -33,7 +35,7 @@ const Settings = () => {
         email: formData.email,
         password: "auto-generated-password" // Dummy password to bypass DTO validation
       });
-      toast.success("New Administrator created successfully! Credentials sent via email.");
+      toast.success("New Administrator created! A secure password has been auto-generated and emailed to the administrator.");
       setFormData({ username: "", email: "" });
     } catch (err: any) {
       toast.error(
@@ -44,6 +46,10 @@ const Settings = () => {
       setLoading(false);
     }
   };
+
+  if (!isSuperAdmin) {
+    return <p className='text-gray-500 font-bold'>Only a Super Admin can create Admin accounts. Admins create delivery agents from the Delivery Agents page.</p>;
+  }
 
   return (
     <div className='space-y-10 animate-fade-in-up'>
@@ -59,7 +65,7 @@ const Settings = () => {
                 Register New Admin
               </h3>
               <p className='text-gray-500 text-sm font-semibold'>
-                Grant full system access to a new user.
+                Super Admin only: create Admins here. Admins create delivery agents from the Delivery Agents page.
               </p>
             </div>
           </div>
@@ -102,7 +108,7 @@ const Settings = () => {
             <div className="bg-yellow-50 rounded-2xl p-4 border border-yellow-100 flex items-start gap-3">
               <Mail className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
               <p className="text-sm font-semibold text-yellow-800">
-                A secure, auto-generated password will be emailed to this address. The new admin must use it to log in.
+                A secure password is auto-generated and emailed to this address. The new administrator must use it to log in.
               </p>
             </div>
 

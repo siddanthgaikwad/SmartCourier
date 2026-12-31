@@ -47,3 +47,14 @@ frontend-user/.env.local
 
 # Root-level node_modules (safety net)
 node_modules/
+
+# Runtime uploads (user profile / proof-of-delivery images)
+admin-uploads/
+tracking-uploads/
+
+# ─── Frontend: Delivery Agent ───────────────────────────────────────────────
+frontend-agent/node_modules/
+frontend-agent/dist/
+frontend-agent/.env
+frontend-agent/.env.*
+frontend-agent/.env.local

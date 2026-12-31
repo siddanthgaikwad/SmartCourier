@@ -11,14 +11,14 @@ spring:
   rabbitmq:
     host: rabbitmq
     port: 5672
-    username: ${RABBITMQ_USERNAME:guest}
-    password: ${RABBITMQ_PASSWORD:guest}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD}
 
   # Gmail SMTP Configuration
   mail:
     host: smtp.gmail.com
     port: 587
-    username: ${GMAIL_USERNAME:siddgaikwad000@gmail.com}
+    username: ${GMAIL_USERNAME:}
     password: ${GMAIL_APP_PASSWORD:}
     properties:
       mail:
@@ -56,3 +56,6 @@ logging:
   level:
     org.raoamigos.notificationservice: DEBUG
     org.springframework.amqp: INFO
+
+notification:
+  otp-dev-mode: ${OTP_DEV_MODE:false}

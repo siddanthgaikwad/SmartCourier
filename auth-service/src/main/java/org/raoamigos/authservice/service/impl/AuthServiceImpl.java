@@ -7,6 +7,7 @@ import org.raoamigos.authservice.dto.RegisterRequestDTO;
 import org.raoamigos.authservice.entity.Role;
 import org.raoamigos.authservice.entity.User;
 import org.raoamigos.authservice.repository.UserRepository;
+import org.raoamigos.authservice.service.ActivityLogService;
 import org.raoamigos.authservice.service.AuthService;
 import org.raoamigos.authservice.util.JwtUtil;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -35,6 +36,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final RabbitTemplate rabbitTemplate;
     private final OtpVerificationRepository otpVerificationRepository;
+    private final ActivityLogService activityLogService;
 
     private String generateOtp() {
         Random random = new Random();
@@ -85,6 +87,9 @@ public class AuthServiceImpl implements AuthService {
         OtpEvent otpEvent = new OtpEvent(user.getEmail(), otp);
         rabbitTemplate.convertAndSend(RabbitMQConfig.NOTIFICATION_EXCHANGE, RabbitMQConfig.OTP_ROUTING_KEY, otpEvent);
 
+        recordActivity(user, "SIGNUP", "USER", user.getId(),
+                "Customer signed up with email " + user.getEmail());
+
         return "User registered successfully. Please verify your OTP sent to email.";
     }
 
@@ -107,10 +112,15 @@ public class AuthServiceImpl implements AuthService {
                 userRepository.save(user);
             } else if (user.getRole() == Role.ROLE_CUSTOMER) {
                 throw new RuntimeException("Please verify your email address before logging in.");
+            } else if (user.getRole() == Role.ROLE_DELIVERY_AGENT) {
+                throw new RuntimeException("Your delivery agent account is deactivated. Please contact an Admin.");
             } else {
                 throw new RuntimeException("Your account is pending approval from a Super Admin. Please wait for activation.");
             }
         }
+
+        recordActivity(user, "LOGIN", "USER", user.getId(),
+                user.getRole().name() + " logged in");
 
         // Include username in the JWT for frontend display
         return "token: " + jwtUtil.generateToken(user.getEmail(), user.getId(), user.getRole().name(), user.getUsername());
@@ -118,35 +128,65 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @org.springframework.transaction.annotation.Transactional
-    public String registerAdmin(RegisterRequestDTO dto) {
+    public String registerAdmin(RegisterRequestDTO dto, Long actorId, String actorEmail, String actorRole) {
+        // Role split: Super Admin creates Admins; Admin creates Delivery
+        // Agents (Super Admin has oversight/view only for agents).
+        // SUPER_ADMIN/CUSTOMER are not allowed here.
+        Role requestedRole = dto.getRole() != null ? dto.getRole() : Role.ROLE_ADMIN;
+        if (requestedRole != Role.ROLE_ADMIN && requestedRole != Role.ROLE_DELIVERY_AGENT) {
+            throw new RuntimeException("Invalid role for staff account creation: " + requestedRole
+                    + ". Allowed roles: ROLE_ADMIN, ROLE_DELIVERY_AGENT");
+        }
+        if (requestedRole == Role.ROLE_DELIVERY_AGENT && !"ROLE_ADMIN".equals(actorRole)) {
+            throw new RuntimeException("Only Admins can create delivery agent accounts");
+        }
+        if (requestedRole == Role.ROLE_ADMIN && !"ROLE_SUPER_ADMIN".equals(actorRole)) {
+            throw new RuntimeException("Only Super Admins can create new admin accounts");
+        }
+
         if (userRepository.findByEmail(dto.getEmail()).isPresent()) {
             throw new RuntimeException("Email already exists");
         }
 
-        // Generate a random secure password for the new admin
+        // Generate a random secure password for the new staff account
         String rawPassword = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
 
         User user = User.builder()
                 .username(dto.getUsername())
                 .email(dto.getEmail())
                 .password(passwordEncoder.encode(rawPassword))
-                .role(Role.ROLE_ADMIN)
-                .active(true) // Admin accounts are active by default
+                .phone(dto.getPhone())
+                .street(dto.getStreet())
+                .city(dto.getCity())
+                .state(dto.getState())
+                .zipCode(dto.getZipCode())
+                .role(requestedRole)
+                .active(true) // Staff accounts are active by default
                 .build();
 
         userRepository.save(user);
-        log.info("Admin registered: email={}, username={}", user.getEmail(), user.getUsername());
+        log.info("Staff account registered: email={}, username={}, role={}",
+                user.getEmail(), user.getUsername(), user.getRole());
 
         // Send credentials via RabbitMQ
         org.raoamigos.authservice.dto.AdminCredentialsEvent event = new org.raoamigos.authservice.dto.AdminCredentialsEvent(
                 user.getEmail(),
                 user.getUsername(),
-                rawPassword
+                rawPassword,
+                requestedRole.name()
         );
         rabbitTemplate.convertAndSend(RabbitMQConfig.NOTIFICATION_EXCHANGE, RabbitMQConfig.ADMIN_CREDENTIALS_ROUTING_KEY, event);
         log.info("Admin credentials event published for: {}", user.getEmail());
 
-        return "Admin registration submitted successfully. Credentials have been emailed.";
+        boolean isAgent = requestedRole == Role.ROLE_DELIVERY_AGENT;
+        recordActivity(actorId, actorEmail, actorRole,
+                isAgent ? "DELIVERY_AGENT_CREATED" : "ADMIN_CREATED",
+                "USER", user.getId(),
+                "Created " + requestedRole.name() + " account for " + user.getEmail());
+
+        return isAgent
+                ? "Delivery agent created successfully. A secure password has been auto-generated and emailed to the agent."
+                : "Admin created successfully. A secure password has been auto-generated and emailed to the administrator.";
     }
 
     @Override
@@ -280,5 +320,29 @@ public class AuthServiceImpl implements AuthService {
         userRepository.save(user);
 
         return "Password changed successfully.";
+    }
+
+    // ---- Activity logging (never fails the caller) ----
+
+    private void recordActivity(User actor, String action, String entityType, Long entityId, String details) {
+        if (actor == null) {
+            recordActivity(null, null, null, action, entityType, entityId, details);
+            return;
+        }
+        recordActivity(actor.getId(), actor.getEmail(),
+                actor.getRole() != null ? actor.getRole().name() : null,
+                action, entityType, entityId, details);
+    }
+
+    private void recordActivity(Long actorId, String actorEmail, String actorRole,
+                                String action, String entityType, Long entityId, String details) {
+        try {
+            if (activityLogService != null) {
+                activityLogService.record(actorId, actorEmail, actorRole, action, entityType,
+                        entityId != null ? String.valueOf(entityId) : null, details);
+            }
+        } catch (Exception e) {
+            log.warn("Activity recording failed for action={}: {}", action, e.getMessage());
+        }
     }
 }

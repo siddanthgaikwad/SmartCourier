@@ -3,6 +3,7 @@ package org.raoamigos.deliveryservice.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.raoamigos.deliveryservice.dto.ApiResponse;
+import org.raoamigos.deliveryservice.dto.AssignAgentRequestDTO;
 import org.raoamigos.deliveryservice.dto.DeliveryRequestDTO;
 import org.raoamigos.deliveryservice.dto.InvoiceResponseDTO;
 import org.raoamigos.deliveryservice.entity.Delivery;
@@ -10,7 +11,11 @@ import org.raoamigos.deliveryservice.entity.DeliveryStatus;
 import org.raoamigos.deliveryservice.repository.DeliveryRepository;
 import org.raoamigos.deliveryservice.service.DeliveryService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -57,12 +62,14 @@ public class DeliveryController {
     }
 
     @PutMapping("/{trackingNumber}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DELIVERY_AGENT')")
     public ResponseEntity<ApiResponse<Delivery>> updateStatus(
-            @PathVariable String trackingNumber, 
+            @PathVariable String trackingNumber,
             @RequestParam("status") DeliveryStatus newStatus,
             @RequestParam(value = "proofImagePath", required = false) String proofImagePath,
-            @RequestParam(value = "deliveryNote", required = false) String deliveryNote) {
+            @RequestParam(value = "deliveryNote", required = false) String deliveryNote,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        assertAgentOwnsDelivery(trackingNumber, userId);
         Delivery updateDelivery = deliveryService.updateDeliveryStatus(trackingNumber, newStatus, proofImagePath, deliveryNote);
         return ResponseEntity.ok(ApiResponse.success("Status updated successfully", updateDelivery));
     }
@@ -75,11 +82,13 @@ public class DeliveryController {
     }
 
     @PutMapping("/{trackingNumber}/deliver")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'DELIVERY_AGENT')")
     public ResponseEntity<ApiResponse<Delivery>> markDelivered(
             @PathVariable String trackingNumber,
             @RequestParam(value = "proofImagePath", required = true) String proofImagePath,
-            @RequestParam(value = "deliveryNote", required = false) String deliveryNote) {
+            @RequestParam(value = "deliveryNote", required = false) String deliveryNote,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        assertAgentOwnsDelivery(trackingNumber, userId);
         Delivery updatedDelivery = deliveryService.markAsDelivered(trackingNumber, proofImagePath, deliveryNote);
         return ResponseEntity.ok(ApiResponse.success("Package marked as delivered", updatedDelivery));
     }
@@ -138,4 +147,55 @@ public class DeliveryController {
         List<Delivery> deliveries = deliveryService.searchDeliveries(status, city, start, end);
         return ResponseEntity.ok(ApiResponse.success("Deliveries searched successfully", deliveries));
     }
-}
+
+    @PutMapping("/{trackingNumber}/assign")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<Delivery>> assignAgent(
+            @PathVariable String trackingNumber,
+            @Valid @RequestBody AssignAgentRequestDTO request) {
+        Delivery updated = deliveryService.assignAgent(trackingNumber, request.getAgentId(), request.getAgentName());
+        return ResponseEntity.ok(ApiResponse.success("Delivery agent assigned successfully", updated));
+    }
+
+    @GetMapping("/agent/my")
+    @PreAuthorize("hasRole('DELIVERY_AGENT')")
+    public ResponseEntity<ApiResponse<List<Delivery>>> getMyAssignedDeliveries(
+            @RequestHeader("X-User-Id") Long agentId) {
+        List<Delivery> deliveries = deliveryService.getDeliveriesForAgent(agentId);
+        return ResponseEntity.ok(ApiResponse.success("Assigned deliveries fetched successfully", deliveries));
+    }
+
+    /**
+     * Admin (daily operations) is unrestricted; Super Admin (CEO) has
+     * view-only oversight and cannot change status. A delivery agent may only act on
+     * deliveries assigned to their own user id (from the X-User-Id header,
+     * which HeaderAuthenticationFilter also exposes as the principal).
+     */
+    private void assertAgentOwnsDelivery(String trackingNumber, Long userIdHeader) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (isAdmin) {
+            return;
+        }
+        boolean isAgent = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_DELIVERY_AGENT"));
+        if (!isAgent) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
+        Long agentId = userIdHeader;
+        if (agentId == null && auth.getPrincipal() != null) {
+            try {
+                agentId = Long.valueOf(String.valueOf(auth.getPrincipal()));
+            } catch (NumberFormatException ignored) {
+                // fall through to forbidden below
+            }
+        }
+        Delivery delivery = deliveryService.getDeliveryByTrackingNumber(trackingNumber);
+        if (agentId == null || delivery.getAssignedAgentId() == null
+                || !delivery.getAssignedAgentId().equals(agentId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Delivery " + trackingNumber + " is not assigned to you");
+        }
+    }
+}

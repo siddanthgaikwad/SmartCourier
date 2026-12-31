@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -38,17 +38,30 @@ export interface Delivery {
   id: string;
   trackingNumber: string;
   senderName: string;
-  senderAddress?: any;
+  senderPhone?: string | null;
+  senderAddress?: { street?: string; city?: string; state?: string; zipCode?: string } | null;
   receiverName: string;
-  receiverAddress: any;
+  receiverPhone?: string | null;
+  receiverAddress?: { street?: string; city?: string; state?: string; zipCode?: string } | null;
   status: string;
   price: number;
   paymentMethod: string;
   paymentStatus: string;
+  assignedAgentId?: number | null;
+  assignedAgentName?: string | null;
   packageDetails: {
     weight: number;
     description: string;
   };
+  createdAt: string;
+}
+
+/** Privacy-safe customer shipment update (no employee/actor details). */
+export interface ActivityItem {
+  id: number | string;
+  action: string;
+  trackingNumber: string;
+  message: string;
   createdAt: string;
 }
 
@@ -60,8 +73,17 @@ export interface Invoice {
   paymentMethod: string;
   paymentStatus: string;
   senderName: string;
+  senderPhone?: string | null;
+  senderStreet?: string | null;
+  senderCity?: string | null;
+  senderState?: string | null;
+  senderZipCode?: string | null;
   receiverName: string;
-  receiverCity: string;
+  receiverPhone?: string | null;
+  receiverStreet?: string | null;
+  receiverCity?: string | null;
+  receiverState?: string | null;
+  receiverZipCode?: string | null;
   description: string;
   createdAt: string;
   paidAt: string | null;
@@ -120,6 +142,25 @@ export const deliveryService = {
   }
 };
 
+const SHIPMENT_ACTIVITY_ACTIONS = ['SHIPMENT_CREATED', 'STATUS_CHANGED', 'DELIVERED'];
+
+export const activityService = {
+  getMyActivity: async (): Promise<ActivityItem[]> => {
+    const response = await api.get('/auth/my-activity');
+    const data = response.data?.data || response.data;
+    if (!Array.isArray(data)) return [];
+    // Only real shipment updates: legacy generic rows without a tracking
+    // number (or with a non-shipment action) never show, so a customer
+    // with no shipments sees the empty state.
+    return data.filter(
+      (item: ActivityItem) =>
+        SHIPMENT_ACTIVITY_ACTIONS.includes(item?.action) &&
+        typeof item?.trackingNumber === 'string' &&
+        item.trackingNumber.trim() !== ''
+    );
+  }
+};
+
 export const invoiceService = {
   getInvoice: async (trackingNumber: string): Promise<Invoice> => {
     const response = await api.get(`/deliveries/${trackingNumber}/invoice`);
@@ -160,5 +201,39 @@ export const authService = {
   resendOtp: async (email: string) => {
     const response = await api.post(`/auth/resend-otp?email=${encodeURIComponent(email)}`);
     return response.data?.data || response.data;
+  }
+};
+
+export type FeedbackType = 'FEEDBACK' | 'ISSUE';
+export type FeedbackStatus = 'OPEN' | 'RESOLVED';
+
+export interface FeedbackRequest {
+  type: FeedbackType;
+  rating?: number;
+  subject: string;
+  message: string;
+  trackingNumber?: string;
+}
+
+export interface FeedbackSubmission {
+  id: number | string;
+  type: FeedbackType;
+  rating?: number | null;
+  subject: string;
+  message: string;
+  trackingNumber?: string | null;
+  status: FeedbackStatus | string;
+  createdAt: string;
+}
+
+export const feedbackService = {
+  submit: async (data: FeedbackRequest): Promise<FeedbackSubmission> => {
+    const response = await api.post('/feedback', data);
+    return response.data?.data || response.data;
+  },
+  getMine: async (): Promise<FeedbackSubmission[]> => {
+    const response = await api.get('/feedback/my');
+    const data = response.data?.data || response.data;
+    return Array.isArray(data) ? data : [];
   }
 };

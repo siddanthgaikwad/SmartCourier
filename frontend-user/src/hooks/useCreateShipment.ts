@@ -12,6 +12,7 @@ export const useCreateShipment = () => {
 
   const [formData, setFormData] = useState({
     senderName: '',
+    senderPhone: '',
     senderAddress: { street: '', city: '', state: '', zipCode: '' },
     receiverName: '',
     receiverPhone: '',
@@ -43,6 +44,7 @@ export const useCreateShipment = () => {
           setFormData(prev => ({
             ...prev,
             senderName: profile.username || prev.senderName,
+            senderPhone: profile.phone || prev.senderPhone,
             senderAddress: {
               street: profile.street || prev.senderAddress.street,
               city: profile.city || prev.senderAddress.city,
@@ -77,6 +79,7 @@ export const useCreateShipment = () => {
     try {
       const response = await deliveryService.createDelivery({
         senderName: formData.senderName,
+        senderPhone: formData.senderPhone,
         senderAddress: formData.senderAddress,
         receiverName: formData.receiverName,
         receiverPhone: formData.receiverPhone,

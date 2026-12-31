@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Package, ArrowRight, ShieldCheck, Search, MapPin, ChevronRight, Truck, IndianRupee, Scale, Clock, CheckCircle } from 'lucide-react';
+import { ArrowRight, Search, Truck, IndianRupee, Clock, CheckCircle } from 'lucide-react';
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
@@ -45,12 +45,12 @@ const Home: React.FC = () => {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8 }}
           >
-            <p className="text-yellow-500 font-bold tracking-[0.2em] uppercase text-sm mb-6">India's Trusted Logistics Partner</p>
+            <p className="text-yellow-500 font-bold tracking-[0.2em] uppercase text-sm mb-6">SmartCourier Logistics Platform</p>
             <h1 className="text-6xl md:text-7xl font-black leading-tight mb-8 text-white">
-              Fastest Courier Service Across <span className="text-yellow-500">India</span>
+              Book, Track and Manage Courier Shipments in <span className="text-yellow-500">India</span>
             </h1>
             <p className="text-gray-400 text-lg mb-12 max-w-lg leading-relaxed">
-              Experience Pan-India delivery with real-time tracking and zero exceptions. We handle your packages with care, from Kanyakumari to Kashmir.
+              Book a shipment in minutes, follow every status update on its tracking timeline, and get invoices and delivery proof in one place.
             </p>
 
             <div id="tracking-section" className="mb-16 relative">
@@ -69,15 +69,15 @@ const Home: React.FC = () => {
               </form>
             </div>
 
-            <div className="grid grid-cols-2 gap-12">
-              <div className="bg-white/5 border border-white/5 p-8 rounded-3xl backdrop-blur-sm">
-                <p className="text-4xl font-black mb-2 text-yellow-500">28</p>
-                <p className="text-gray-400 text-sm font-bold uppercase tracking-widest">States Covered</p>
-              </div>
-              <div className="bg-white/5 border border-white/5 p-8 rounded-3xl backdrop-blur-sm">
-                <p className="text-4xl font-black mb-2 text-white">2150+</p>
-                <p className="text-gray-400 text-sm font-bold uppercase tracking-widest">Pin-codes Active</p>
-              </div>
+            <div className="grid grid-cols-2 gap-6">
+              <Link to="/create-shipment" className="bg-white/5 border border-white/5 p-8 rounded-3xl backdrop-blur-sm block transition-all hover:-translate-y-1 hover:border-yellow-500/40">
+                <p className="text-2xl font-black mb-2 text-yellow-500">Book a Shipment</p>
+                <p className="text-gray-400 text-sm font-bold uppercase tracking-widest">Weight-based pricing from ₹49</p>
+              </Link>
+              <Link to="/shipping-rates" className="bg-white/5 border border-white/5 p-8 rounded-3xl backdrop-blur-sm block transition-all hover:-translate-y-1 hover:border-yellow-500/40">
+                <p className="text-2xl font-black mb-2 text-white">Shipping Rates</p>
+                <p className="text-gray-400 text-sm font-bold uppercase tracking-widest">See price by package weight</p>
+              </Link>
             </div>
           </motion.div>
 
@@ -109,8 +109,8 @@ const Home: React.FC = () => {
             {[
               { icon: <Search className="w-8 h-8" />, title: 'Book Shipment', desc: 'Enter details and get an instant quote.' },
               { icon: <Clock className="w-8 h-8" />, title: 'Schedule Pickup', desc: 'Choose a convenient time for doorstep pickup.' },
-              { icon: <Truck className="w-8 h-8" />, title: 'Fast Transit', desc: 'Your package moves through our express network.' },
-              { icon: <CheckCircle className="w-8 h-8" />, title: 'Safe Delivery', desc: 'Delivered safely with real-time proof.' }
+              { icon: <Truck className="w-8 h-8" />, title: 'In Transit', desc: 'Follow pickup, transit and out-for-delivery updates.' },
+              { icon: <CheckCircle className="w-8 h-8" />, title: 'Safe Delivery', desc: 'Delivered with photo proof on the tracking page.' }
             ].map((step, i) => (
               <motion.div
                 key={i}
@@ -144,7 +144,7 @@ const Home: React.FC = () => {
               { title: 'Standard Light', weight: 'Up to 500g', price: '49' },
               { title: 'Standard Plus', weight: '500g - 2kg', price: '99' },
               { title: 'Medium Heavy', weight: '2kg - 5kg', price: '199' },
-              { title: 'Industrial', weight: 'Above 5kg', price: '399+' }
+              { title: 'Heavy', weight: '5kg - 10kg', price: '399' }
             ].map((plan, i) => (
               <motion.div
                 key={i}

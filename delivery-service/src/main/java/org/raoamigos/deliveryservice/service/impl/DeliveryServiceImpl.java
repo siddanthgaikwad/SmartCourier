@@ -8,6 +8,7 @@ import org.raoamigos.deliveryservice.dto.InvoiceResponseDTO;
 import org.raoamigos.deliveryservice.entity.*;
 import org.raoamigos.deliveryservice.repository.DeliveryRepository;
 import org.raoamigos.deliveryservice.repository.InvoiceRepository;
+import org.raoamigos.deliveryservice.service.ActivityRecorder;
 import org.raoamigos.deliveryservice.service.DeliveryService;
 import org.raoamigos.deliveryservice.service.PricingService;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -27,6 +28,7 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final InvoiceRepository invoiceRepository;
     private final PricingService pricingService;
     private final RabbitTemplate rabbitTemplate;
+    private final ActivityRecorder activityRecorder;
 
     @Override
     @Transactional
@@ -67,6 +69,7 @@ public class DeliveryServiceImpl implements DeliveryService {
                 .customerEmail(customerEmail)
                 .trackingNumber(trackingNumber)
                 .senderName(dto.getSenderName())
+                .senderPhone(dto.getSenderPhone())
                 .senderAddress(senderAddress)
                 .receiverAddress(receiverAddress)
                 .receiverName(dto.getReceiverName())
@@ -120,6 +123,11 @@ public class DeliveryServiceImpl implements DeliveryService {
                                           org.raoamigos.deliveryservice.config.RabbitMQConfig.DELIVERY_BOOKED_ROUTING_KEY, 
                                           bookedEvent);
         }
+
+        activityRecorder.record("SHIPMENT_CREATED", saved.getTrackingNumber(),
+                "Shipment created: " + saved.getSenderName() + " -> " + saved.getReceiverName()
+                        + " (" + saved.getReceiverAddress().getCity() + "), price " + saved.getPrice(),
+                customerId, customerEmail, "ROLE_CUSTOMER", customerId, customerEmail);
 
         return saved;
     }
@@ -177,6 +185,14 @@ public class DeliveryServiceImpl implements DeliveryService {
                                           deliveredEvent);
         }
 
+        activityRecorder.recordForCustomer("STATUS_CHANGED", saved.getTrackingNumber(),
+                "Status changed to " + newStatus.name(), saved.getCustomerId(), saved.getCustomerEmail());
+        if (newStatus == DeliveryStatus.DELIVERED) {
+            activityRecorder.recordForCustomer("DELIVERED", saved.getTrackingNumber(),
+                    "Package delivered" + (deliveryNote != null ? ": " + deliveryNote : ""),
+                    saved.getCustomerId(), saved.getCustomerEmail());
+        }
+
         return saved;
     }
 
@@ -220,7 +236,36 @@ public class DeliveryServiceImpl implements DeliveryService {
                                           deliveredEvent);
         }
 
+        activityRecorder.recordForCustomer("DELIVERED", savedDelivery.getTrackingNumber(),
+                "Package delivered" + (deliveryNote != null ? ": " + deliveryNote : ""),
+                savedDelivery.getCustomerId(), savedDelivery.getCustomerEmail());
+
         return savedDelivery;
+    }
+
+    @Transactional
+    @Override
+    public Delivery assignAgent(String trackingNumber, Long agentId, String agentName) {
+        if (agentId == null) {
+            throw new IllegalArgumentException("agentId is required");
+        }
+        Delivery delivery = getDeliveryByTrackingNumber(trackingNumber);
+        delivery.setAssignedAgentId(agentId);
+        delivery.setAssignedAgentName(agentName);
+        Delivery saved = deliveryRepository.save(delivery);
+        log.info("Delivery assigned: trackingNumber={}, agentId={}, agentName={}",
+                trackingNumber, agentId, agentName);
+
+        activityRecorder.record("DELIVERY_ASSIGNED", saved.getTrackingNumber(),
+                "Assigned to delivery agent " + agentId
+                        + (agentName != null && !agentName.isBlank() ? " (" + agentName + ")" : ""));
+
+        return saved;
+    }
+
+    @Override
+    public List<Delivery> getDeliveriesForAgent(Long agentId) {
+        return deliveryRepository.findByAssignedAgentId(agentId);
     }
 
     @Override
@@ -297,11 +342,22 @@ public class DeliveryServiceImpl implements DeliveryService {
                 .paymentMethod(invoice.getPaymentMethod().name())
                 .paymentStatus(invoice.getPaymentStatus().name())
                 .senderName(delivery.getSenderName())
+                .senderPhone(delivery.getSenderPhone())
+                .senderStreet(delivery.getSenderAddress() != null ? delivery.getSenderAddress().getStreet() : null)
+                .senderCity(delivery.getSenderAddress() != null ? delivery.getSenderAddress().getCity() : null)
+                .senderState(delivery.getSenderAddress() != null ? delivery.getSenderAddress().getState() : null)
+                .senderZipCode(delivery.getSenderAddress() != null ? delivery.getSenderAddress().getZipCode() : null)
                 .receiverName(delivery.getReceiverName())
-                .receiverCity(delivery.getReceiverAddress().getCity())
+                .receiverPhone(delivery.getReceiverPhone())
+                .receiverStreet(delivery.getReceiverAddress() != null ? delivery.getReceiverAddress().getStreet() : null)
+                .receiverCity(delivery.getReceiverAddress() != null ? delivery.getReceiverAddress().getCity() : null)
+                .receiverState(delivery.getReceiverAddress() != null ? delivery.getReceiverAddress().getState() : null)
+                .receiverZipCode(delivery.getReceiverAddress() != null ? delivery.getReceiverAddress().getZipCode() : null)
                 .description(delivery.getPackageDetails().getDescription())
                 .createdAt(invoice.getCreatedAt())
                 .paidAt(invoice.getPaidAt())
+                .assignedAgentId(delivery.getAssignedAgentId())
+                .assignedAgentName(delivery.getAssignedAgentName())
                 .build();
     }
 }

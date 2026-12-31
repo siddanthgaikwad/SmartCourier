@@ -18,8 +18,14 @@ public class EmailServiceImpl implements EmailService {
 
     private final JavaMailSender mailSender;
 
-    @Value("${spring.mail.username}")
+    @Value("${spring.mail.username:}")
     private String fromEmail;
+
+    @Value("${spring.mail.password:}")
+    private String mailPassword;
+
+    @Value("${notification.otp-dev-mode:false}")
+    private boolean otpDevMode;
 
     @Value("${smartcourier.tracking.url:http://localhost:5173/track/}")
     private String trackingBaseUrl;
@@ -30,6 +36,11 @@ public class EmailServiceImpl implements EmailService {
     // 1. OTP VERIFICATION EMAIL
     @Override
     public void sendOtpEmail(OtpEmailEvent event) {
+        if (otpDevMode || !mailConfigured()) {
+            log.warn("DEV MODE OTP (email not sent; Gmail SMTP not configured or OTP_DEV_MODE=true) for {}: {}",
+                    event.getEmail(), event.getOtp());
+            return;
+        }
         String subject = "Verify Your Email — " + BRAND_NAME;
         String html = buildBaseTemplate(
             "Verify Your Email",
@@ -52,12 +63,22 @@ public class EmailServiceImpl implements EmailService {
     // 2. ADMIN CREDENTIALS EMAIL
     @Override
     public void sendAdminCredentialsEmail(AdminCredentialsEvent event) {
-        String subject = "Your Admin Account — " + BRAND_NAME;
+        if (event == null || event.getEmail() == null) {
+            log.warn("⚠️ AdminCredentialsEvent is null or missing email — skipping email");
+            return;
+        }
+        String roleLabel = "ROLE_DELIVERY_AGENT".equals(event.getRole()) ? "Delivery Agent" : "Admin";
+        if (otpDevMode || !mailConfigured()) {
+            log.warn("DEV MODE STAFF CREDENTIALS (email not sent; Gmail SMTP not configured or OTP_DEV_MODE=true) role={} email={} username={} password={}",
+                    roleLabel, event.getEmail(), event.getUsername(), event.getRawPassword());
+            return;
+        }
+        String subject = "Your " + roleLabel + " Account — " + BRAND_NAME;
         String html = buildBaseTemplate(
-            "Admin Access Granted",
+            roleLabel + " Access Granted",
             "🛡️ Hello " + event.getUsername() + ",",
             "<p style=\"color:#475569;font-size:16px;line-height:1.7;margin:0 0 30px 0;\">"
-                + "A Super Administrator has created an admin account for you on the SmartCourier platform. "
+                + "A " + roleLabel + " account has been created for you on the SmartCourier platform. "
                 + "Please use the credentials below to log in.</p>"
             + "<div style=\"background:#f8fafc;border:1px solid #e2e8f0;border-radius:20px;padding:32px;margin:0 0 30px 0;\">"
                 + "<table style=\"width:100%;border-collapse:collapse;\">"
@@ -245,6 +266,11 @@ public class EmailServiceImpl implements EmailService {
     }
 
 
+    private boolean mailConfigured() {
+        return fromEmail != null && !fromEmail.isBlank()
+                && mailPassword != null && !mailPassword.isBlank();
+    }
+
     private void sendHtmlEmail(String to, String subject, String htmlContent) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -268,6 +294,11 @@ public class EmailServiceImpl implements EmailService {
     public void sendPasswordResetEmail(PasswordResetEvent event) {
         if (event == null || event.getEmail() == null) {
             log.warn("⚠️ PasswordResetEvent is null or missing email — skipping email");
+            return;
+        }
+        if (otpDevMode || !mailConfigured()) {
+            log.warn("DEV MODE PASSWORD RESET OTP (email not sent; Gmail SMTP not configured or OTP_DEV_MODE=true) for {}: {}",
+                    event.getEmail(), event.getOtp());
             return;
         }
         String subject = "Reset Your Password — " + BRAND_NAME;

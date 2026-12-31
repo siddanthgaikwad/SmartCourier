@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import { formatDateTime } from '../utils/dateFormat';
 import { useNavigate } from "react-router-dom";
 import {
@@ -9,45 +9,27 @@ import {
   Calendar,
   Package,
   Truck,
-  CheckCircle,
-  Navigation,
-  XCircle,
-  Undo,
-  AlertTriangle,
-  FileEdit,
-  ClipboardList,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import api from "../services/api";
 import LoadingSpinner from "../components/LoadingSpinner";
-
-interface TrackingEvent {
-  trackingNumber: string;
-  status: string;
-  message: string;
-  timestamp: string;
-}
-
-interface DashboardStats {
-  totalActiveDeliveries: number;
-  totalTrackingEvents: number;
-}
-
-interface DashboardSummary {
-  totalDeliveries: number;
-  activeInTransit: number;
-  totalDelivered: number;
-  recentEvents: number;
-}
 
 import { useDashboard } from "../hooks/useDashboard";
 import StatusBadge from "../components/StatusBadge";
+import { useAuth } from "../contexts/AuthContext";
  
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { isSuperAdmin } = useAuth();
+  // Super Admin (CEO) is oversight-only: cards open Reports/Activity.
+  // Admin runs daily operations: cards open the filtered Deliveries list.
+  const cardTargets = {
+    total: isSuperAdmin ? '/reports' : '/deliveries',
+    moving: isSuperAdmin ? '/reports?status=IN_TRANSIT' : '/deliveries?status=IN_TRANSIT',
+    delivered: isSuperAdmin ? '/reports?status=DELIVERED' : '/deliveries?status=DELIVERED',
+    activity: '/activity',
+  };
   const {
-    stats,
     summary,
     recentActivity,
     loading,
@@ -100,7 +82,7 @@ const Dashboard = () => {
 
       {/* Dashboard Summary Metrics */}
       <div className='grid grid-cols-2 md:grid-cols-4 gap-6'>
-        <div className='bg-white rounded-3xl p-8 shadow-xl border border-gray-100 flex items-center justify-between group hover:-translate-y-2 transition-all duration-500'>
+        <button type='button' title='View Total Shipments' onClick={() => navigate(cardTargets.total)} className='bg-white rounded-3xl p-8 shadow-xl border border-gray-100 flex items-center justify-between group hover:-translate-y-2 transition-all duration-500 text-left cursor-pointer'>
           <div>
             <p className='text-xs font-black text-gray-400 uppercase tracking-widest mb-2'>Total Shipments</p>
             <h4 className='text-4xl font-black text-blue-900 tracking-tighter'>{summary.totalDeliveries.toLocaleString()}</h4>
@@ -108,9 +90,9 @@ const Dashboard = () => {
           <div className='w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center border border-blue-100 group-hover:bg-yellow-500 group-hover:rotate-6 transition-all duration-500'>
             <Package className='w-8 h-8 text-blue-600 group-hover:text-blue-900 transition-colors' />
           </div>
-        </div>
+        </button>
         
-        <div className='bg-white rounded-3xl p-8 shadow-xl border border-gray-100 flex items-center justify-between group hover:-translate-y-2 transition-all duration-500'>
+        <button type='button' title='View Packages Moving' onClick={() => navigate(cardTargets.moving)} className='bg-white rounded-3xl p-8 shadow-xl border border-gray-100 flex items-center justify-between group hover:-translate-y-2 transition-all duration-500 text-left cursor-pointer'>
           <div>
             <p className='text-xs font-black text-gray-400 uppercase tracking-widest mb-2'>Packages Moving</p>
             <h4 className='text-4xl font-black text-blue-900 tracking-tighter'>{summary.activeInTransit.toLocaleString()}</h4>
@@ -118,9 +100,9 @@ const Dashboard = () => {
           <div className='w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center border border-blue-100 group-hover:bg-yellow-500 group-hover:rotate-6 transition-all duration-500'>
             <Truck className='w-8 h-8 text-blue-600 group-hover:text-blue-900 transition-colors' />
           </div>
-        </div>
+        </button>
 
-        <div className='bg-white rounded-3xl p-8 shadow-xl border border-gray-100 flex items-center justify-between group hover:-translate-y-2 transition-all duration-500'>
+        <button type='button' title='View Safe Arrivals' onClick={() => navigate(cardTargets.delivered)} className='bg-white rounded-3xl p-8 shadow-xl border border-gray-100 flex items-center justify-between group hover:-translate-y-2 transition-all duration-500 text-left cursor-pointer'>
           <div>
             <p className='text-xs font-black text-gray-400 uppercase tracking-widest mb-2'>Safe Arrivals</p>
             <h4 className='text-4xl font-black text-green-600 tracking-tighter'>{summary.totalDelivered.toLocaleString()}</h4>
@@ -128,9 +110,9 @@ const Dashboard = () => {
           <div className='w-16 h-16 bg-green-50 rounded-2xl flex items-center justify-center border border-green-100 group-hover:bg-yellow-500 group-hover:rotate-6 transition-all duration-500'>
             <CheckCircle2 className='w-8 h-8 text-green-600 group-hover:text-blue-900 transition-colors' />
           </div>
-        </div>
+        </button>
 
-        <div className='bg-white rounded-3xl p-8 shadow-xl border border-gray-100 flex items-center justify-between group hover:-translate-y-2 transition-all duration-500'>
+        <button type='button' title='View Recent Updates' onClick={() => navigate(cardTargets.activity)} className='bg-white rounded-3xl p-8 shadow-xl border border-gray-100 flex items-center justify-between group hover:-translate-y-2 transition-all duration-500 text-left cursor-pointer'>
           <div>
             <p className='text-xs font-black text-gray-400 uppercase tracking-widest mb-2'>Recent Updates</p>
             <h4 className='text-4xl font-black text-yellow-600 tracking-tighter'>{summary.recentEvents.toLocaleString()}</h4>
@@ -138,7 +120,7 @@ const Dashboard = () => {
           <div className='w-16 h-16 bg-yellow-50 rounded-2xl flex items-center justify-center border border-yellow-100 group-hover:bg-yellow-500 group-hover:rotate-6 transition-all duration-500'>
             <Activity className='w-8 h-8 text-yellow-600 group-hover:text-blue-900 transition-colors' />
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Bottom Section: Recent Activity Feed */}

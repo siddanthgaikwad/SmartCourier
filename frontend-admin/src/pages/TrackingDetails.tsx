@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { formatDate } from "../utils/dateFormat";
 import ReactDOM from "react-dom";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Package,
-  Activity,
   CheckCircle,
   ArrowLeft,
   MapPin,
@@ -27,43 +26,12 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../services/api";
-import { useAuth } from "../contexts/AuthContext";
 import StatusBadge from "../components/StatusBadge";
 import LoadingSpinner from "../components/LoadingSpinner";
 import TrackingTimeline from "../components/TrackingTimeline";
 import CustomDropdown from "../components/CustomDropdown";
 import ConfirmationModal from "../components/ConfirmationModal";
-import Modal from "../components/Modal";
-import type { TrackingEvent } from "../components/TrackingTimeline";
 
-interface Address {
-  street: string;
-  city: string;
-  state: string;
-  zipCode: string;
-}
-
-interface PackageDetails {
-  weight: number;
-  description: string;
-}
-
-interface DeliveryDetails {
-  id: number;
-  trackingNumber: string;
-  senderName: string;
-  senderAddress: Address;
-  receiverName: string;
-  receiverPhone: string;
-  receiverAddress: Address;
-  packageDetails: PackageDetails;
-  price: number;
-  paymentMethod: string;
-  paymentStatus: string;
-  status: string;
-  createdAt: string;
-  updatedAt: string;
-}
 
 interface TrackingDocument {
   id: number;
@@ -92,7 +60,6 @@ import { useTrackingDetails } from "../hooks/useTrackingDetails";
 const TrackingDetails = () => {
   const { trackingNumber } = useParams<{ trackingNumber: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
  
   const {
     delivery,
@@ -104,8 +71,7 @@ const TrackingDetails = () => {
     setResolveStatus,
     handleUpdateStatus: apiUpdateStatus,
     handleMarkDelivered: apiMarkDelivered,
-    handleFileUpload: apiFileUpload,
-    refresh
+    handleFileUpload: apiFileUpload
   } = useTrackingDetails(trackingNumber);
  
   const [deliveryNote, setDeliveryNote] = useState("Hurray, delivered!!");
@@ -283,8 +249,8 @@ const TrackingDetails = () => {
                         {delivery.senderName}
                       </p>
                       <p className='text-sm text-gray-500 font-bold mt-2 leading-relaxed'>
-                        {delivery.senderAddress?.street},{" "}
-                        {delivery.senderAddress?.city}
+                        {[delivery.senderAddress?.street, delivery.senderAddress?.city, delivery.senderAddress?.state, delivery.senderAddress?.zipCode].filter(Boolean).join(', ')}
+                        {delivery.senderPhone && <><br />{delivery.senderPhone}</>}
                       </p>
                     </div>
                   </div>
@@ -303,8 +269,8 @@ const TrackingDetails = () => {
                         {delivery.receiverName}
                       </p>
                       <p className='text-sm text-gray-500 font-bold mt-2 leading-relaxed'>
-                        {delivery.receiverAddress?.street},{" "}
-                        {delivery.receiverAddress?.city}
+                        {[delivery.receiverAddress?.street, delivery.receiverAddress?.city, delivery.receiverAddress?.state, delivery.receiverAddress?.zipCode].filter(Boolean).join(', ')}
+                        {delivery.receiverPhone && <><br />{delivery.receiverPhone}</>}
                       </p>
                     </div>
                   </div>
@@ -315,11 +281,11 @@ const TrackingDetails = () => {
                     <div className='flex items-center gap-3 mb-2'>
                       <User className='w-4 h-4 text-blue-400' />
                       <span className='text-[10px] font-black text-gray-400 uppercase tracking-widest'>
-                        Sender Details
+                        Sender Phone
                       </span>
                     </div>
                     <p className='text-lg font-black text-blue-900'>
-                      {delivery.senderName}
+                      {delivery.senderPhone || "Unlisted"}
                     </p>
                   </div>
 

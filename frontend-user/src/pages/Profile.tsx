@@ -82,11 +82,16 @@ const Profile: React.FC = () => {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await profileService.updateProfile(form);
+      const payload = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]));
+      const data = await profileService.updateProfile(payload);
+      if (data) {
+        setProfile(data);
+        setForm({ username: data.username || '', phone: data.phone || '', street: data.street || '', city: data.city || '', state: data.state || '', zipCode: data.zipCode || '' });
+      }
       toast.success('Profile updated successfully!');
-      fetchProfile();
-    } catch (err) {
-      toast.error('Failed to update profile');
+    } catch (err: any) {
+      const msg = err.response?.data?.message || err.response?.data?.data?.username || err.response?.data?.data?.phone || err.response?.data?.data?.zipCode;
+      toast.error(msg ? `Failed to update profile: ${msg}` : `Failed to update profile${err.response?.status ? ` (HTTP ${err.response.status})` : ''}`);
     } finally {
       setSaving(false);
     }

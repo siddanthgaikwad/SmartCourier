@@ -31,6 +31,9 @@ public class Delivery {
 
     private String senderName;
 
+    @Column(name = "sender_phone")
+    private String senderPhone;
+
     @Embedded
     @AttributeOverrides({
             @AttributeOverride(name = "street", column = @Column(name = "sender_street")),
@@ -59,14 +62,27 @@ public class Delivery {
 
     private Double price;
 
+    // VARCHAR, not MySQL ENUM: ddl-auto:update never widens an existing ENUM,
+    // so a new enum value would fail with ERROR 1265 (data truncated).
     @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 32, columnDefinition = "varchar(32)")
     private PaymentMethod paymentMethod;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", length = 32, columnDefinition = "varchar(32)")
     private PaymentStatus paymentStatus;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 32, columnDefinition = "varchar(32)")
     private DeliveryStatus status;
+
+    /** User id of the assigned delivery agent (ROLE_DELIVERY_AGENT); null until assigned. */
+    @Column(name = "assigned_agent_id")
+    private Long assignedAgentId;
+
+    /** Snapshot of the assigned agent's display name at assignment time. */
+    @Column(name = "assigned_agent_name")
+    private String assignedAgentName;
 
     @CreationTimestamp
     private Instant createdAt;

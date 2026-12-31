@@ -1,11 +1,13 @@
 package org.raoamigos.adminservice.client;
 
 import org.raoamigos.adminservice.dto.ApiResponse;
+import org.raoamigos.adminservice.dto.AssignAgentRequestDTO;
 import org.raoamigos.adminservice.dto.DeliveryDTO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
@@ -22,6 +24,11 @@ public interface DeliveryClient {
             @RequestParam("status") String status,
             @RequestParam(value = "proofImagePath", required = false) String proofImagePath,
             @RequestParam(value = "deliveryNote", required = false) String deliveryNote);
+
+    @PutMapping("/deliveries/{trackingNumber}/assign")
+    ApiResponse<DeliveryDTO> assignAgent(
+            @PathVariable("trackingNumber") String trackingNumber,
+            @RequestBody AssignAgentRequestDTO request);
 
     @GetMapping("/deliveries/stats/count")
     ApiResponse<Long> getTotalDeliveries();

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Package, Truck, CheckCircle, Clock, ArrowRight, MapPin, Calendar, IndianRupee } from 'lucide-react';
+import { Package, Truck, CheckCircle, Clock, ArrowRight, IndianRupee } from 'lucide-react';
 import type { Delivery } from '../../services/api';
 
 interface ShipmentCardProps {
@@ -62,15 +62,19 @@ const ShipmentCard: React.FC<ShipmentCardProps> = ({ delivery, index }) => {
         <div className="flex items-start gap-4">
           <div className="mt-1.5 w-2 h-2 bg-gray-200 rounded-full"></div>
           <div>
-            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">From</p>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Pickup From</p>
             <p className="text-sm font-bold text-secondary-900">{delivery.senderName}</p>
+            <p className="text-sm text-gray-600 font-medium">{[delivery.senderAddress?.street, delivery.senderAddress?.city, delivery.senderAddress?.state, delivery.senderAddress?.zipCode].filter(Boolean).join(', ')}</p>
+            {delivery.senderPhone && <p className="text-sm text-gray-600 font-medium">{delivery.senderPhone}</p>}
           </div>
         </div>
         <div className="flex items-start gap-4">
           <div className="mt-1.5 w-2 h-2 bg-yellow-500 rounded-full"></div>
           <div>
-            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Destination</p>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Deliver To</p>
             <p className="text-sm font-bold text-secondary-900">{delivery.receiverName}</p>
+            <p className="text-sm text-gray-600 font-medium">{[delivery.receiverAddress?.street, delivery.receiverAddress?.city, delivery.receiverAddress?.state, delivery.receiverAddress?.zipCode].filter(Boolean).join(', ')}</p>
+            {delivery.receiverPhone && <p className="text-sm text-gray-600 font-medium">{delivery.receiverPhone}</p>}
           </div>
         </div>
 

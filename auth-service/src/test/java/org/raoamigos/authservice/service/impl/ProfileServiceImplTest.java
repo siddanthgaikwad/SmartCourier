@@ -12,6 +12,7 @@ import org.raoamigos.authservice.dto.UserResponseDTO;
 import org.raoamigos.authservice.entity.Role;
 import org.raoamigos.authservice.entity.User;
 import org.raoamigos.authservice.repository.UserRepository;
+import org.raoamigos.authservice.service.ActivityLogService;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -27,6 +28,7 @@ import static org.mockito.Mockito.*;
 class ProfileServiceImplTest {
 
     @Mock private UserRepository userRepository;
+    @Mock private ActivityLogService activityLogService;
     @InjectMocks private ProfileServiceImpl profileService;
 
     private User buildUser(Long id, Role role, boolean active) {
@@ -77,10 +79,10 @@ class ProfileServiceImplTest {
     void updateProfile_ShouldApplyOnlyNonNullFields() {
         User user = buildUser(1L, Role.ROLE_CUSTOMER, true);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         ProfileUpdateDTO dto = new ProfileUpdateDTO();
-        dto.setCity("Delhi"); // Only city updated; other fields null/blank
+        dto.setCity("  Delhi  "); // Only city updated; other fields null/blank; value trimmed
 
         ProfileDTO result = profileService.updateProfile(1L, dto);
 
@@ -142,5 +144,66 @@ class ProfileServiceImplTest {
                 () -> profileService.toggleUserActive(1L, false));
         assertEquals("Cannot deactivate a Super Admin account.", ex.getMessage());
         verify(userRepository, never()).save(any());
+    }
+
+    // ─── Delivery agents + activity logging ─────────────────────────────────
+
+    @Test
+    @DisplayName("Scenario 8: updateUserRole() allows ROLE_DELIVERY_AGENT (canonical and short form) and records ROLE_CHANGED")
+    void updateUserRole_ToDeliveryAgent_ShouldSaveAndRecordActivity() {
+        User user = buildUser(4L, Role.ROLE_CUSTOMER, true);
+        when(userRepository.findById(4L)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UserResponseDTO result = profileService.updateUserRole(4L, "DELIVERY_AGENT",
+                1L, "super@test.com", "ROLE_SUPER_ADMIN");
+
+        assertEquals("ROLE_DELIVERY_AGENT", result.getRole());
+        verify(activityLogService).record(eq(1L), eq("super@test.com"), eq("ROLE_SUPER_ADMIN"),
+                eq("ROLE_CHANGED"), eq("USER"), eq("4"), contains("ROLE_DELIVERY_AGENT"));
+
+        UserResponseDTO again = profileService.updateUserRole(4L, "ROLE_CUSTOMER");
+        assertEquals("ROLE_CUSTOMER", again.getRole());
+    }
+
+    @Test
+    @DisplayName("Scenario 9: updateUserRole() rejects an unknown role")
+    void updateUserRole_WhenRoleUnknown_ShouldThrowException() {
+        User user = buildUser(4L, Role.ROLE_CUSTOMER, true);
+        when(userRepository.findById(4L)).thenReturn(Optional.of(user));
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> profileService.updateUserRole(4L, "MANAGER"));
+        assertTrue(ex.getMessage().contains("Invalid role"));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Scenario 10: getUsersByRole(ROLE_DELIVERY_AGENT) returns only agents")
+    void getUsersByRole_ShouldReturnAgents() {
+        User agent = buildUser(7L, Role.ROLE_DELIVERY_AGENT, true);
+        when(userRepository.findByRole(Role.ROLE_DELIVERY_AGENT)).thenReturn(java.util.List.of(agent));
+
+        java.util.List<UserResponseDTO> result = profileService.getUsersByRole(Role.ROLE_DELIVERY_AGENT);
+
+        assertEquals(1, result.size());
+        assertEquals("ROLE_DELIVERY_AGENT", result.get(0).getRole());
+    }
+
+    @Test
+    @DisplayName("Scenario 11: deleteUser()/toggleUserActive() record USER_DELETED / USER_DEACTIVATED")
+    void deleteAndToggle_ShouldRecordActivity() {
+        User user = buildUser(8L, Role.ROLE_DELIVERY_AGENT, true);
+        when(userRepository.findById(8L)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        profileService.toggleUserActive(8L, false, 1L, "super@test.com", "ROLE_SUPER_ADMIN");
+        verify(activityLogService).record(eq(1L), eq("super@test.com"), eq("ROLE_SUPER_ADMIN"),
+                eq("USER_DEACTIVATED"), eq("USER"), eq("8"), anyString());
+
+        profileService.deleteUser(8L, 1L, "super@test.com", "ROLE_SUPER_ADMIN");
+        verify(userRepository).delete(user);
+        verify(activityLogService).record(eq(1L), eq("super@test.com"), eq("ROLE_SUPER_ADMIN"),
+                eq("USER_DELETED"), eq("USER"), eq("8"), anyString());
     }
 }

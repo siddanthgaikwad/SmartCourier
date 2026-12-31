@@ -13,6 +13,7 @@ import org.raoamigos.authservice.dto.*;
 import org.raoamigos.authservice.entity.*;
 import org.raoamigos.authservice.repository.OtpVerificationRepository;
 import org.raoamigos.authservice.repository.UserRepository;
+import org.raoamigos.authservice.service.ActivityLogService;
 import org.raoamigos.authservice.util.JwtUtil;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -40,6 +41,7 @@ class AuthServiceImplTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private AuthenticationManager authenticationManager;
     @Mock private JwtUtil jwtUtil;
+    @Mock private ActivityLogService activityLogService;
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -379,7 +381,7 @@ class AuthServiceImplTest {
         when(passwordEncoder.encode(anyString())).thenReturn("encodedAutoPassword");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        String result = authService.registerAdmin(dto);
+        String result = authService.registerAdmin(dto, 1L, "super@smartcourier.com", "ROLE_SUPER_ADMIN");
 
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(userCaptor.capture());
@@ -395,7 +397,128 @@ class AuthServiceImplTest {
         assertEquals(dto.getEmail(), evCaptor.getValue().getEmail());
         assertEquals(dto.getUsername(), evCaptor.getValue().getUsername());
         assertNotNull(evCaptor.getValue().getRawPassword());
+        assertEquals("ROLE_ADMIN", evCaptor.getValue().getRole());
 
-        assertTrue(result.contains("Admin registration submitted"));
+        assertTrue(result.contains("Admin created successfully"));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // DELIVERY AGENT CREATION + ACTIVITY LOGGING
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    @Test
+    @DisplayName("Scenario 15: registerAdmin() with role ROLE_DELIVERY_AGENT creates active agent and records DELIVERY_AGENT_CREATED")
+    void registerAdmin_WhenRoleIsDeliveryAgent_ShouldSaveAgentAndRecordActivity() {
+        RegisterRequestDTO dto = new RegisterRequestDTO();
+        dto.setUsername("agentUser");
+        dto.setEmail("agent@smartcourier.com");
+        dto.setPassword("ignored");
+        dto.setRole(Role.ROLE_DELIVERY_AGENT);
+
+        when(userRepository.findByEmail(dto.getEmail())).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(anyString())).thenReturn("encodedAutoPassword");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(5L);
+            return u;
+        });
+
+        String result = authService.registerAdmin(dto, 2L, "admin@smartcourier.com", "ROLE_ADMIN");
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        assertEquals(Role.ROLE_DELIVERY_AGENT, userCaptor.getValue().getRole());
+        assertTrue(userCaptor.getValue().isActive(), "Agent should be active=true on creation");
+        assertTrue(result.contains("Delivery agent created successfully"));
+        verify(activityLogService).record(eq(2L), eq("admin@smartcourier.com"), eq("ROLE_ADMIN"),
+                eq("DELIVERY_AGENT_CREATED"), eq("USER"), eq("5"), contains("agent@smartcourier.com"));
+    }
+
+    @Test
+    @DisplayName("Scenario 16: registerAdmin() rejects ROLE_SUPER_ADMIN and ROLE_CUSTOMER")
+    void registerAdmin_WhenRoleNotStaff_ShouldThrowException() {
+        RegisterRequestDTO dto = new RegisterRequestDTO();
+        dto.setUsername("badUser");
+        dto.setEmail("bad@smartcourier.com");
+        dto.setPassword("ignored");
+        dto.setRole(Role.ROLE_SUPER_ADMIN);
+
+        RuntimeException ex = assertThrows(RuntimeException.class, () -> authService.registerAdmin(dto));
+        assertTrue(ex.getMessage().contains("Allowed roles: ROLE_ADMIN, ROLE_DELIVERY_AGENT"));
+        verify(userRepository, never()).save(any(User.class));
+
+        dto.setRole(Role.ROLE_CUSTOMER);
+        assertThrows(RuntimeException.class, () -> authService.registerAdmin(dto));
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("Scenario 16b: Super Admin cannot create agents; Admin cannot create admins")
+    void registerAdmin_RoleSplit_ShouldRejectWrongCreator() {
+        RegisterRequestDTO agent = new RegisterRequestDTO();
+        agent.setUsername("agentUser");
+        agent.setEmail("agent2@smartcourier.com");
+        agent.setPassword("ignored");
+        agent.setRole(Role.ROLE_DELIVERY_AGENT);
+        RuntimeException ex1 = assertThrows(RuntimeException.class,
+                () -> authService.registerAdmin(agent, 1L, "super@smartcourier.com", "ROLE_SUPER_ADMIN"));
+        assertTrue(ex1.getMessage().contains("Only Admins can create delivery agent"));
+
+        RegisterRequestDTO admin = new RegisterRequestDTO();
+        admin.setUsername("adminUser");
+        admin.setEmail("admin2@smartcourier.com");
+        admin.setPassword("ignored");
+        admin.setRole(Role.ROLE_ADMIN);
+        RuntimeException ex2 = assertThrows(RuntimeException.class,
+                () -> authService.registerAdmin(admin, 2L, "admin@smartcourier.com", "ROLE_ADMIN"));
+        assertTrue(ex2.getMessage().contains("Only Super Admins can create new admin"));
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("Scenario 17: login() records LOGIN activity for the user")
+    void login_HappyPath_ShouldRecordLoginActivity() {
+        LoginRequestDTO dto = new LoginRequestDTO();
+        dto.setEmail("test@smartcourier.com");
+        dto.setPassword("Secret123!");
+        User user = buildActiveCustomer();
+
+        when(userRepository.findByEmail(dto.getEmail())).thenReturn(Optional.of(user));
+        when(jwtUtil.generateToken(user.getEmail(), user.getId(), user.getRole().name(), user.getUsername()))
+                .thenReturn("mocked.jwt.token");
+
+        authService.login(dto);
+
+        verify(activityLogService).record(eq(1L), eq("test@smartcourier.com"), eq("ROLE_CUSTOMER"),
+                eq("LOGIN"), eq("USER"), eq("1"), anyString());
+    }
+
+    @Test
+    @DisplayName("Scenario 18: register() records SIGNUP activity (public signup ignores requested role)")
+    void register_HappyPath_ShouldRecordSignupActivity() {
+        RegisterRequestDTO dto = buildRegisterDTO();
+        dto.setRole(Role.ROLE_DELIVERY_AGENT); // must NOT be honoured on public signup
+        when(userRepository.findByEmail(dto.getEmail())).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(dto.getPassword())).thenReturn("encodedPassword");
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        authService.register(dto);
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(userCaptor.capture());
+        assertEquals(Role.ROLE_CUSTOMER, userCaptor.getValue().getRole());
+        verify(activityLogService).record(isNull(), eq(dto.getEmail()), eq("ROLE_CUSTOMER"),
+                eq("SIGNUP"), eq("USER"), isNull(), anyString());
+    }
+
+    @Test
+    @DisplayName("Scenario 19: Role.fromString accepts short and canonical forms, rejects unknown roles")
+    void roleFromString_ShouldParseBothForms() {
+        assertEquals(Role.ROLE_DELIVERY_AGENT, Role.fromString("DELIVERY_AGENT"));
+        assertEquals(Role.ROLE_DELIVERY_AGENT, Role.fromString("role_delivery_agent"));
+        assertEquals(Role.ROLE_ADMIN, Role.fromString(" ROLE_ADMIN "));
+        assertNull(Role.fromString(null));
+        assertNull(Role.fromString("  "));
+        assertThrows(IllegalArgumentException.class, () -> Role.fromString("MANAGER"));
     }
 }

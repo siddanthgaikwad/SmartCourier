@@ -14,14 +14,32 @@ spring:
         locator:
           enabled: true
       routes:
-        - id: auth-service
+        - id: auth-public-route
           uri: lb://AUTH-SERVICE
           predicates:
-            - Path=/auth/**
+            - Path=/auth/login, /auth/signup, /auth/forgot-password, /auth/reset-password, /auth/verify-otp, /auth/resend-otp
+        - id: auth-secured-route
+          uri: lb://AUTH-SERVICE
+          predicates:
+            - Path=/auth/profile, /auth/profile/**, /auth/users/**, /auth/agents, /auth/admin/activity, /auth/my-activity, /auth/change-password
+          filters:
+            - AuthenticationFilter
+        - id: auth-admin-route
+          uri: lb://AUTH-SERVICE
+          predicates:
+            - Path=/auth-admin/**
+          filters:
+            - AuthenticationFilter
         - id: delivery-service
           uri: lb://DELIVERY-SERVICE
           predicates:
             - Path=/deliveries/**
+          filters:
+            - AuthenticationFilter
+        - id: feedback-service
+          uri: lb://DELIVERY-SERVICE
+          predicates:
+            - Path=/feedback/**
           filters:
             - AuthenticationFilter
         - id: tracking-service
@@ -45,7 +63,7 @@ eureka:
     prefer-ip-address: true
 
 jwt:
-  secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+  secret: ${JWT_SECRET}
 
 management:
   tracing:

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { formatDate } from '../utils/dateFormat';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FileText, Package, ArrowLeft, CheckCircle, Clock, IndianRupee, User, MapPin, Scale, Printer } from 'lucide-react';
+import { FileText, Package, ArrowLeft, CheckCircle, Clock, IndianRupee, User, MapPin, Printer } from 'lucide-react';
 import { invoiceService } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import type { Invoice } from '../services/api';
@@ -113,6 +113,8 @@ const InvoicePage: React.FC = () => {
                   <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">From (Sender)</p>
                 </div>
                 <p className="text-lg font-black text-[#071a2a]">{invoice.senderName}</p>
+                <p className="text-sm text-gray-500 font-medium">{[invoice.senderStreet, invoice.senderCity, invoice.senderState, invoice.senderZipCode].filter(Boolean).join(', ')}</p>
+                {invoice.senderPhone && <p className="text-sm text-gray-500 font-medium">{invoice.senderPhone}</p>}
               </div>
               <div className="bg-gray-50 p-6 rounded-3xl">
                 <div className="flex items-center gap-3 mb-4">
@@ -120,7 +122,8 @@ const InvoicePage: React.FC = () => {
                   <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">To (Receiver)</p>
                 </div>
                 <p className="text-lg font-black text-[#071a2a]">{invoice.receiverName}</p>
-                <p className="text-sm text-gray-500 font-medium">{invoice.receiverCity}</p>
+                <p className="text-sm text-gray-500 font-medium">{[invoice.receiverStreet, invoice.receiverCity, invoice.receiverState, invoice.receiverZipCode].filter(Boolean).join(', ')}</p>
+                {invoice.receiverPhone && <p className="text-sm text-gray-500 font-medium">{invoice.receiverPhone}</p>}
               </div>
             </div>
 

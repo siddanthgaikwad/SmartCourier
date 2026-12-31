@@ -1,3 +1,4 @@
+import type React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Login from './pages/Login';
@@ -8,12 +9,23 @@ import Settings from './pages/Settings';
 import Reports from './pages/Reports';
 import TrackingDetails from './pages/TrackingDetails';
 import Users from './pages/Users';
+import Agents from './pages/Agents';
+import Activity from './pages/Activity';
 import AdminProfile from './pages/AdminProfile';
 import ForgotPassword from './pages/ForgotPassword';
+import HelpCenter from './pages/HelpCenter';
+import ApiDocs from './pages/ApiDocs';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTop from './components/ScrollToTop';
-import { AuthProvider } from './contexts/AuthContext';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+
+// Daily-operations pages are Admin-only; Super Admin (CEO) is redirected
+// to the oversight dashboard.
+const AdminOnly = ({ children }: { children: React.ReactNode }) => {
+  const { isSuperAdmin } = useAuth();
+  return isSuperAdmin ? <Navigate to="/dashboard" replace /> : <>{children}</>;
+};
 
 
 
@@ -67,12 +79,16 @@ function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/deliveries" element={<Deliveries />} />
-            <Route path="/users" element={<Users />} />
+            <Route path="/deliveries" element={<AdminOnly><Deliveries /></AdminOnly>} />
+            <Route path="/users" element={<AdminOnly><Users /></AdminOnly>} />
+            <Route path="/agents" element={<AdminOnly><Agents /></AdminOnly>} />
+            <Route path="/activity" element={<Activity />} />
             <Route path="/profile" element={<AdminProfile />} />
             <Route path="/reports" element={<Reports />} />
             <Route path="/tracking/:trackingNumber" element={<TrackingDetails />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/help-center" element={<HelpCenter />} />
+            <Route path="/api-docs" element={<ApiDocs />} />
           </Route>
         </Route>
           

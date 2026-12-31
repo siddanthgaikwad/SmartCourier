@@ -20,6 +20,7 @@ public class FeignClientInterceptor implements RequestInterceptor {
 
             String userId = request.getHeader("X-User-Id");
             String userRole = request.getHeader("X-User-Role");
+            String userEmail = request.getHeader("X-User-Email");
             String authHeader = request.getHeader("Authorization");
 
             if (userId != null) {
@@ -27,6 +28,9 @@ public class FeignClientInterceptor implements RequestInterceptor {
             }
             if (userRole != null) {
                 template.header("X-User-Role", userRole);
+            }
+            if (userEmail != null) {
+                template.header("X-User-Email", userEmail);
             }
             if (authHeader != null) {
                 template.header("Authorization", authHeader);

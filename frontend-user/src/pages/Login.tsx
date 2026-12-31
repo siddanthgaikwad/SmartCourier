@@ -40,6 +40,13 @@ const Login: React.FC = () => {
       try {
         const payloadBase64 = token.split(".")[1];
         const payload = JSON.parse(atob(payloadBase64));
+        if (payload.role === "ROLE_DELIVERY_AGENT") {
+          toast.error(
+            "Delivery agents use the Delivery Agent Portal: http://localhost:5175/login",
+          );
+          setLoading(false);
+          return;
+        }
         if (
           payload.role === "ROLE_ADMIN" ||
           payload.role === "ROLE_SUPER_ADMIN"
@@ -137,7 +144,7 @@ const Login: React.FC = () => {
           </div>
           <p className='text-gray-300 text-lg mb-12 max-w-md'>
             The most reliable delivery network in India. Sign in to manage your
-            shipments and track in real-time.
+            shipments and follow their tracking timeline.
           </p>
 
           <img

@@ -26,7 +26,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, amount, onConfirm, 
             <CreditCard className="w-10 h-10 text-[#071a2a]" />
           </div>
           <h2 className="text-2xl font-black text-white mb-1">Online Payment</h2>
-          <p className="text-gray-400 text-sm font-medium">Razorpay Integration Coming Soon</p>
+          <p className="text-gray-400 text-sm font-medium">No card is charged for this booking</p>
         </div>
 
         {/* Body */}
@@ -39,7 +39,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, amount, onConfirm, 
           <div className="bg-blue-50 rounded-2xl p-4 mb-6 flex items-start gap-3">
             <ShieldCheck className="w-5 h-5 text-blue-500 mt-0.5 flex-shrink-0" />
             <p className="text-sm text-blue-700 font-medium">
-              This is a simulated payment. In production, this will connect to Razorpay's secure payment gateway.
+              Online card payment is not available yet, so confirming here does not charge any card. Your invoice will show the amount due; you can also go back and choose Pay on Delivery instead.
             </p>
           </div>
 
@@ -51,7 +51,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, amount, onConfirm, 
             {loading ? 'Processing...' : (
               <>
                 <CheckCircle className="w-6 h-6" />
-                Simulate Payment
+                Confirm Booking
               </>
             )}
           </button>
